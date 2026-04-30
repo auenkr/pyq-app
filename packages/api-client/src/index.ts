@@ -3,14 +3,15 @@ import type { AppRouter } from "@pyq/api/src/router";
 
 export const trpc = createTRPCReact<AppRouter>();
 
-export function createTrpcClient(apiUrl: string, getToken: () => string | null) {
+type TrpcHeaders = Record<string, string | string[] | undefined>;
+
+export function createTrpcClient(apiUrl: string, getHeaders: () => TrpcHeaders | undefined) {
   return trpc.createClient({
     links: [
       httpBatchLink({
         url: apiUrl,
         headers() {
-          const token = getToken();
-          return token ? { authorization: `Bearer ${token}` } : {};
+          return getHeaders() ?? {};
         }
       })
     ]

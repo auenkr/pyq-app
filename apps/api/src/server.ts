@@ -1,4 +1,5 @@
 import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
+import { auth } from "./auth/auth";
 import { config } from "./config";
 import { appRouter } from "./router";
 import { createContext } from "./trpc/context";
@@ -14,6 +15,7 @@ function logRequestComplete(req: Request, status: number, startedAt: number) {
 }
 
 Bun.serve({
+  hostname: config.apiHost,
   port: config.apiPort,
   async fetch(req) {
     const startedAt = performance.now();
@@ -40,6 +42,17 @@ Bun.serve({
           googleApiKeySource: config.googleApiKeySource,
           hasGoogleApiKey: Boolean(config.googleApiKey)
         });
+        logRequestComplete(req, response.status, startedAt);
+        return response;
+      }
+
+      if (url.pathname.startsWith("/auth")) {
+        const response = await auth.handler(req);
+
+        for (const [key, value] of Object.entries(corsHeaders)) {
+          response.headers.set(key, value);
+        }
+
         logRequestComplete(req, response.status, startedAt);
         return response;
       }
@@ -75,7 +88,7 @@ Bun.serve({
 const corsHeaders = {
   "access-control-allow-origin": "*",
   "access-control-allow-methods": "GET,POST,OPTIONS",
-  "access-control-allow-headers": "content-type,authorization"
+  "access-control-allow-headers": "content-type,authorization,cookie"
 };
 
-console.info(`API listening on http://localhost:${config.apiPort}`);
+console.info(`API listening on http://${config.apiHost}:${config.apiPort}`);

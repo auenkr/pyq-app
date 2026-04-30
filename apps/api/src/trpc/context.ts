@@ -1,10 +1,9 @@
-import { and, eq, gt } from "drizzle-orm";
-import { createDb, sessions, users, type Db } from "@pyq/db";
-import { hashToken } from "../auth/tokens";
+import { db, type Db } from "@pyq/db";
+import { auth } from "../auth/auth";
 
 export type AuthUser = {
   id: string;
-  username: string;
+  name: string;
   email: string;
   role: "admin" | "client";
   emailVerified: boolean;
@@ -16,33 +15,20 @@ export type Context = {
   sessionId: string | null;
 };
 
-export async function createContext(req: Request, db = createDb()): Promise<Context> {
-  const authorization = req.headers.get("authorization");
-  const token = authorization?.startsWith("Bearer ") ? authorization.slice("Bearer ".length) : null;
-
-  if (!token) {
-    return { db, user: null, sessionId: null };
-  }
-
-  const [session] = await db
-    .select({ sessionId: sessions.id, user: users })
-    .from(sessions)
-    .innerJoin(users, eq(sessions.userId, users.id))
-    .where(and(eq(sessions.tokenHash, await hashToken(token)), gt(sessions.expiresAt, new Date())))
-    .limit(1);
-
-  if (!session || session.user.emailVerified === false) {
-    return { db, user: null, sessionId: null };
+export async function createContext(req: Request, database: Db = db): Promise<Context> {
+  const session = await auth.api.getSession({ headers: req.headers });
+  if (!session) {
+    return { db: database, user: null, sessionId: null };
   }
 
   return {
-    db,
-    sessionId: session.sessionId,
+    db: database,
+    sessionId: session.session.id,
     user: {
       id: session.user.id,
-      username: session.user.username,
+      name: session.user.name,
       email: session.user.email,
-      role: session.user.role,
+      role: session.user.role as "admin" | "client",
       emailVerified: session.user.emailVerified
     }
   };

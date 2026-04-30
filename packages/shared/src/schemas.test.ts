@@ -4,7 +4,6 @@ import { loginInputSchema, signupInputSchema } from "./schemas";
 describe("shared schemas", () => {
   test("validates signup input", () => {
     expect(signupInputSchema.parse({
-      username: "student",
       email: "student@example.com",
       password: "password123"
     }).email).toBe("student@example.com");
@@ -12,8 +11,8 @@ describe("shared schemas", () => {
 
   test("validates login without exposing roles", () => {
     expect(loginInputSchema.parse({
-      username: "admin",
+      email: "admin@example.com",
       password: "password123"
-    }).username).toBe("admin");
+    }).email).toBe("admin@example.com");
   });
 });

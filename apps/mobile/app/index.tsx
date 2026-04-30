@@ -6,26 +6,18 @@ import { AppButton } from "../src/components/AppButton";
 import { LogoButton } from "../src/components/LogoButton";
 import { Screen } from "../src/components/Screen";
 import { TextField } from "../src/components/TextField";
-import { useSessionStore } from "../src/stores/sessionStore";
+import { authClient } from "../src/lib/auth";
 import { useAppTheme } from "../src/theme/colors";
 
 export default function LoginScreen() {
-  const [username, setUsername] = useState("");
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const setSession = useSessionStore((state) => state.setSession);
-  const clearSession = useSessionStore((state) => state.clearSession);
-  const token = useSessionStore((state) => state.token);
-  const hydrated = useSessionStore((state) => state.hydrated);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const { data: sessionData, refetch: refetchSession } = authClient.useSession();
   const { colors } = useAppTheme();
   const me = trpc.auth.me.useQuery(undefined, {
-    enabled: hydrated && Boolean(token),
+    enabled: Boolean(sessionData),
     retry: false
-  });
-  const login = trpc.auth.login.useMutation({
-    onSuccess(data) {
-      setSession(data.token, data.user);
-      router.replace(data.user.role === "admin" ? "/admin" : "/practice");
-    }
   });
 
   useEffect(() => {
@@ -36,9 +28,26 @@ export default function LoginScreen() {
 
   useEffect(() => {
     if (me.error) {
-      clearSession();
+      setErrorMessage("Your session has expired. Sign in again.");
+      void authClient.signOut();
+      void refetchSession();
     }
-  }, [clearSession, me.error]);
+  }, [me.error, refetchSession]);
+
+  async function handleSignIn() {
+    setErrorMessage(null);
+    const result = await authClient.signIn.email({
+      email,
+      password
+    });
+
+    if (result.error) {
+      setErrorMessage(result.error.message ?? "Unable to sign in");
+      return;
+    }
+
+    await refetchSession();
+  }
 
   return (
     <Screen contentStyle={styles.screen}>
@@ -49,10 +58,10 @@ export default function LoginScreen() {
             <Text style={[styles.title, { color: colors.text }]}>Sign in</Text>
             <Text style={[styles.subtitle, { color: colors.mutedText }]}>Continue your exam practice.</Text>
           </View>
-          <TextField label="Username" placeholder="Username" value={username} onChangeText={setUsername} autoCapitalize="none" returnKeyType="next" />
+          <TextField label="Email" placeholder="Email" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" returnKeyType="next" />
           <TextField label="Password" placeholder="Password" value={password} onChangeText={setPassword} secureTextEntry returnKeyType="done" />
-          {login.error ? <Text style={[styles.error, { color: colors.danger }]}>{login.error.message}</Text> : null}
-          <AppButton title="Sign in" onPress={() => login.mutate({ username, password })} />
+          {errorMessage ? <Text style={[styles.error, { color: colors.danger }]}>{errorMessage}</Text> : null}
+          <AppButton title="Sign in" onPress={() => void handleSignIn()} />
           <AppButton title="Create account" variant="ghost" onPress={() => router.push("/auth/signup")} />
         </ScrollView>
       </KeyboardAvoidingView>

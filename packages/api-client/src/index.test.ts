@@ -4,6 +4,6 @@ import { createTrpcClient, trpc } from "./index";
 describe("api client", () => {
   test("exports trpc helpers", () => {
     expect(trpc).toBeDefined();
-    expect(createTrpcClient("http://localhost:4000/trpc", () => null)).toBeDefined();
+    expect(createTrpcClient("http://localhost:4000/trpc", () => undefined)).toBeDefined();
   });
 });

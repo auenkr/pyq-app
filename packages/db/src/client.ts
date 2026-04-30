@@ -8,3 +8,5 @@ export function createDb(databaseUrl = process.env.DATABASE_URL ?? "postgres://p
   const client = postgres(databaseUrl, { prepare: false });
   return drizzle(client, { schema });
 }
+
+export const db = createDb();

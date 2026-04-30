@@ -18,7 +18,6 @@ export default function RootLayout() {
       >
         <Stack.Screen name="index" options={{ title: "PYQ" }} />
         <Stack.Screen name="auth/signup" options={{ title: "Create account" }} />
-        <Stack.Screen name="auth/verify-email" options={{ title: "Verify email" }} />
         <Stack.Screen name="admin/index" options={{ title: "Workspace" }} />
         <Stack.Screen name="admin/import" options={{ title: "Import paper" }} />
         <Stack.Screen name="admin/drafts" options={{ title: "Draft papers" }} />

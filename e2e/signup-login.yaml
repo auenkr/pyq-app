@@ -2,11 +2,9 @@ appId: com.pyq.app
 ---
 - launchApp
 - tapOn: "Create account"
-- tapOn: "Username"
-- inputText: "student1"
 - tapOn: "Email"
 - inputText: "student1@example.com"
 - tapOn: "Password"
 - inputText: "password123"
-- tapOn: "Signup"
-- assertVisible: "Verify email"
+- tapOn: "Create account"
+- assertVisible: "Practice PYQs"

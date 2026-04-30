@@ -1,13 +1,22 @@
 import { describe, expect, test } from "bun:test";
 import { getTableColumns } from "drizzle-orm";
-import { questions, users } from "./schema";
+import { accounts, questions, sessions, users, verifications } from "./schema";
 
 describe("database schema", () => {
-  test("users include role and email verification fields", () => {
+  test("users include better auth-compatible profile fields", () => {
     const columns = getTableColumns(users);
+    expect(columns.name).toBeDefined();
     expect(columns.role).toBeDefined();
     expect(columns.emailVerified).toBeDefined();
-    expect(columns.emailVerificationToken).toBeDefined();
+    expect(columns.image).toBeDefined();
+  });
+
+  test("auth tables include better auth fields", () => {
+    expect(getTableColumns(sessions).token).toBeDefined();
+    expect(getTableColumns(sessions).ipAddress).toBeDefined();
+    expect(getTableColumns(accounts).providerId).toBeDefined();
+    expect(getTableColumns(accounts).password).toBeDefined();
+    expect(getTableColumns(verifications).identifier).toBeDefined();
   });
 
   test("questions include four options and correct option", () => {

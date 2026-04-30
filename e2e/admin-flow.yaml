@@ -1,9 +1,9 @@
 appId: com.pyq.app
 ---
 - launchApp
-- tapOn: "Username"
-- inputText: "admin"
+- tapOn: "Email"
+- inputText: "admin@example.com"
 - tapOn: "Password"
 - inputText: "password123"
-- tapOn: "Login"
+- tapOn: "Sign in"
 - assertVisible: "Admin workspace"

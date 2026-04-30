@@ -10,11 +10,14 @@
     "test": "bun test"
   },
   "dependencies": {
+    "@better-auth/drizzle-adapter": "^1.6.9",
+    "@better-auth/expo": "^1.6.9",
     "@pyq/db": "workspace:*",
     "@pyq/shared": "workspace:*",
     "@tanstack/ai": "^0.14.0",
     "@tanstack/ai-gemini": "^0.10.0",
     "@trpc/server": "^11.7.2",
+    "better-auth": "^1.6.9",
     "drizzle-orm": "^0.44.7",
     "zod": "^4.1.12"
   },
