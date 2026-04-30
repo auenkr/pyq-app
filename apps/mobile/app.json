@@ -1,0 +1,17 @@
+{
+  "expo": {
+    "name": "PYQ App",
+    "slug": "pyq-app",
+    "scheme": "pyq",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "plugins": ["expo-router"],
+    "ios": {
+      "supportsTablet": true
+    },
+    "android": {
+      "package": "com.pyq.app"
+    }
+  }
+}

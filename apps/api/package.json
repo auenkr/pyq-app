@@ -1,0 +1,25 @@
+{
+  "name": "@pyq/api",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "bun --env-file=../../.env --watch src/server.ts",
+    "start": "bun --env-file=../../.env src/server.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "@pyq/db": "workspace:*",
+    "@pyq/shared": "workspace:*",
+    "@tanstack/ai": "^0.14.0",
+    "@tanstack/ai-gemini": "^0.10.0",
+    "@trpc/server": "^11.7.2",
+    "drizzle-orm": "^0.44.7",
+    "zod": "^4.1.12"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.3.0",
+    "typescript": "^5.9.3"
+  }
+}
