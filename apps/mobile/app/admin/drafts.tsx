@@ -14,6 +14,7 @@ export default function DraftQuestionPapersScreen() {
       <View style={styles.header}>
         <Text style={[styles.title, { color: colors.text }]}>Draft question papers</Text>
         <Text style={[styles.subtitle, { color: colors.mutedText }]}>Review draft papers before publishing them for clients.</Text>
+        <AppButton title="View published papers" variant="secondary" onPress={() => router.push("/admin/published")} />
       </View>
 
       {drafts.data?.length ? drafts.data.map((draft) => (

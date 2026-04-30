@@ -3,42 +3,72 @@ import { config } from "./config";
 import { appRouter } from "./router";
 import { createContext } from "./trpc/context";
 
+function requestLabel(req: Request) {
+  const url = new URL(req.url);
+  return `${req.method} ${url.pathname}${url.search}`;
+}
+
+function logRequestComplete(req: Request, status: number, startedAt: number) {
+  const durationMs = Math.round(performance.now() - startedAt);
+  console.info(`[api] ${requestLabel(req)} -> ${status} ${durationMs}ms`);
+}
+
 Bun.serve({
   port: config.apiPort,
   async fetch(req) {
-    if (req.method === "OPTIONS") {
-      return new Response(null, { headers: corsHeaders });
-    }
+    const startedAt = performance.now();
 
-    const url = new URL(req.url);
-    if (url.pathname === "/health") {
-      return Response.json({ ok: true });
-    }
-
-    if (url.pathname === "/health/config") {
-      return Response.json({
-        ok: true,
-        questionExtractionModel: config.questionExtractionModel,
-        googleApiKeySource: config.googleApiKeySource,
-        hasGoogleApiKey: Boolean(config.googleApiKey)
-      });
-    }
-
-    if (url.pathname.startsWith("/trpc")) {
-      const response = await fetchRequestHandler({
-        endpoint: "/trpc",
-        req,
-        router: appRouter,
-        createContext: () => createContext(req)
-      });
-
-      for (const [key, value] of Object.entries(corsHeaders)) {
-        response.headers.set(key, value);
+    try {
+      if (req.method === "OPTIONS") {
+        const response = new Response(null, { headers: corsHeaders });
+        logRequestComplete(req, response.status, startedAt);
+        return response;
       }
+
+      const url = new URL(req.url);
+      if (url.pathname === "/health") {
+        const response = Response.json({ ok: true });
+        logRequestComplete(req, response.status, startedAt);
+        return response;
+      }
+
+      if (url.pathname === "/health/config") {
+        const response = Response.json({
+          ok: true,
+          questionExtractionModel: config.questionExtractionModel,
+          rawQuestionExtractionModel: process.env.QUESTION_EXTRACTION_MODEL ?? null,
+          googleApiKeySource: config.googleApiKeySource,
+          hasGoogleApiKey: Boolean(config.googleApiKey)
+        });
+        logRequestComplete(req, response.status, startedAt);
+        return response;
+      }
+
+      if (url.pathname.startsWith("/trpc")) {
+        const response = await fetchRequestHandler({
+          endpoint: "/trpc",
+          req,
+          router: appRouter,
+          createContext: () => createContext(req)
+        });
+
+        for (const [key, value] of Object.entries(corsHeaders)) {
+          response.headers.set(key, value);
+        }
+
+        logRequestComplete(req, response.status, startedAt);
+        return response;
+      }
+
+      const response = new Response("Not found", { status: 404, headers: corsHeaders });
+      logRequestComplete(req, response.status, startedAt);
+      return response;
+    } catch (error) {
+      console.error(`[api] ${requestLabel(req)} -> 500`, error);
+      const response = new Response("Internal server error", { status: 500, headers: corsHeaders });
+      logRequestComplete(req, response.status, startedAt);
       return response;
     }
-
-    return new Response("Not found", { status: 404, headers: corsHeaders });
   }
 });
 

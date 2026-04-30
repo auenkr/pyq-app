@@ -5,6 +5,7 @@ import {
   createExamInputSchema,
   createQuestionSetInputSchema,
   reviewedQuestionSchema,
+  updateQuestionSetMetadataInputSchema,
   uploadQuestionImagesInputSchema
 } from "@pyq/shared";
 import { TRPCError } from "@trpc/server";
@@ -29,6 +30,24 @@ export function createAdminRouter(ocrService: OcrService, storageService: Storag
         .innerJoin(exams, eq(questionSets.examId, exams.id))
         .leftJoin(questions, eq(questions.questionSetId, questionSets.id))
         .where(eq(questionSets.status, "draft"))
+        .groupBy(questionSets.id, exams.name)
+        .orderBy(asc(exams.name), asc(questionSets.year), asc(questionSets.setCode));
+    }),
+
+    listPublishedQuestionPapers: adminProcedure.query(async ({ ctx }) => {
+      return ctx.db.select({
+        id: questionSets.id,
+        year: questionSets.year,
+        setCode: questionSets.setCode,
+        status: questionSets.status,
+        updatedAt: questionSets.updatedAt,
+        examName: exams.name,
+        questionCount: count(questions.id)
+      })
+        .from(questionSets)
+        .innerJoin(exams, eq(questionSets.examId, exams.id))
+        .leftJoin(questions, eq(questions.questionSetId, questionSets.id))
+        .where(eq(questionSets.status, "published"))
         .groupBy(questionSets.id, exams.name)
         .orderBy(asc(exams.name), asc(questionSets.year), asc(questionSets.setCode));
     }),
@@ -58,6 +77,31 @@ export function createAdminRouter(ocrService: OcrService, storageService: Storag
       return { paper, questions: draftQuestions };
     }),
 
+    getPublishedQuestionPaper: adminProcedure.input(z.object({ questionSetId: z.string().uuid() })).query(async ({ ctx, input }) => {
+      const [paper] = await ctx.db.select({
+        id: questionSets.id,
+        year: questionSets.year,
+        setCode: questionSets.setCode,
+        status: questionSets.status,
+        examName: exams.name
+      })
+        .from(questionSets)
+        .innerJoin(exams, eq(questionSets.examId, exams.id))
+        .where(and(eq(questionSets.id, input.questionSetId), eq(questionSets.status, "published")))
+        .limit(1);
+
+      if (!paper) {
+        throw new TRPCError({ code: "NOT_FOUND", message: "Published question paper not found" });
+      }
+
+      const publishedQuestions = await ctx.db.select()
+        .from(questions)
+        .where(eq(questions.questionSetId, input.questionSetId))
+        .orderBy(asc(questions.order));
+
+      return { paper, questions: publishedQuestions };
+    }),
+
     createExam: adminProcedure.input(createExamInputSchema).mutation(async ({ ctx, input }) => {
       const [existing] = await ctx.db.select().from(exams).where(eq(exams.name, input.name)).limit(1);
       if (existing) {
@@ -78,11 +122,47 @@ export function createAdminRouter(ocrService: OcrService, storageService: Storag
       return set;
     }),
 
+    updateQuestionSetMetadata: adminProcedure.input(updateQuestionSetMetadataInputSchema).mutation(async ({ ctx, input }) => {
+      const [draft] = await ctx.db.select().from(questionSets)
+        .where(and(eq(questionSets.id, input.questionSetId), eq(questionSets.status, "draft")))
+        .limit(1);
+
+      if (!draft) {
+        throw new TRPCError({ code: "NOT_FOUND", message: "Draft question paper not found" });
+      }
+
+      const [existingExam] = await ctx.db.select().from(exams).where(eq(exams.name, input.examName)).limit(1);
+      const examId = existingExam
+        ? existingExam.id
+        : (await ctx.db.insert(exams).values({ name: input.examName }).returning())[0]?.id;
+
+      if (!examId) {
+        throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Unable to resolve paper name" });
+      }
+
+      try {
+        const [updated] = await ctx.db.update(questionSets).set({
+          examId,
+          year: input.year,
+          setCode: input.setCode,
+          updatedAt: new Date()
+        }).where(eq(questionSets.id, input.questionSetId)).returning();
+        return updated;
+      } catch (error) {
+        if (error instanceof Error && error.message.includes("question_sets_exam_year_set_unique")) {
+          throw new TRPCError({
+            code: "CONFLICT",
+            message: "A paper with the same name, year, and set already exists"
+          });
+        }
+        throw error;
+      }
+    }),
+
     uploadQuestionImages: adminProcedure.input(uploadQuestionImagesInputSchema).mutation(async ({ ctx, input }) => {
       const imagePaths = await Promise.all(input.images.map((image) => storageService.saveImage(image)));
       const [ocrImport] = await ctx.db.insert(ocrImports).values({
         questionSetId: input.questionSetId,
-        language: input.language,
         imagePaths,
         createdById: ctx.user.id
       }).returning();
@@ -98,7 +178,6 @@ export function createAdminRouter(ocrService: OcrService, storageService: Storag
       await ctx.db.update(ocrImports).set({ status: "processing", updatedAt: new Date() }).where(eq(ocrImports.id, input.importId));
       const extracted = await ocrService.extractQuestions({
         questionSetId: ocrImport.questionSetId,
-        language: ocrImport.language,
         imagePaths: ocrImport.imagePaths
       });
 
@@ -111,7 +190,7 @@ export function createAdminRouter(ocrService: OcrService, storageService: Storag
           optionC: question.optionC,
           optionD: question.optionD,
           correctOption: question.correctOption,
-          answerMarked: false,
+          answerMarked: true,
           explanation: question.explanation,
           order: question.order
         }))).returning()
@@ -155,6 +234,18 @@ export function createAdminRouter(ocrService: OcrService, storageService: Storag
       return { deleted: true };
     }),
 
+    deleteDraftQuestionSet: adminProcedure.input(z.object({ questionSetId: z.string().uuid() })).mutation(async ({ ctx, input }) => {
+      const [deleted] = await ctx.db.delete(questionSets)
+        .where(and(eq(questionSets.id, input.questionSetId), eq(questionSets.status, "draft")))
+        .returning();
+
+      if (!deleted) {
+        throw new TRPCError({ code: "NOT_FOUND", message: "Draft question paper not found" });
+      }
+
+      return { deleted: true };
+    }),
+
     publishQuestionSet: adminProcedure.input(z.object({ questionSetId: z.string().uuid() })).mutation(async ({ ctx, input }) => {
       const draftQuestions = await ctx.db.select()
         .from(questions)
@@ -171,6 +262,19 @@ export function createAdminRouter(ocrService: OcrService, storageService: Storag
         updatedAt: new Date()
       }).where(eq(questionSets.id, input.questionSetId)).returning();
       return published;
+    }),
+
+    movePublishedQuestionSetToDraft: adminProcedure.input(z.object({ questionSetId: z.string().uuid() })).mutation(async ({ ctx, input }) => {
+      const [draft] = await ctx.db.update(questionSets).set({
+        status: "draft",
+        updatedAt: new Date()
+      }).where(and(eq(questionSets.id, input.questionSetId), eq(questionSets.status, "published"))).returning();
+
+      if (!draft) {
+        throw new TRPCError({ code: "NOT_FOUND", message: "Published question paper not found" });
+      }
+
+      return draft;
     })
   });
 }

@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { extractedQuestionsSchema } from "./extractionSchema";
+import { buildQuestionExtractionSystemPrompts } from "./GemmaQuestionExtractionService";
 
 describe("Gemma question extraction schema", () => {
   test("validates structured MCQ extraction output", () => {
@@ -18,5 +19,13 @@ describe("Gemma question extraction schema", () => {
     });
 
     expect(parsed.questions[0].optionC).toBe("4");
+  });
+
+  test("prompts remove numbering and require inferred answers when missing", () => {
+    const prompts = buildQuestionExtractionSystemPrompts().join(" ");
+
+    expect(prompts).toContain("Do not include question numbers");
+    expect(prompts).toContain("infer the most likely correct option");
+    expect(prompts).toContain("Detect the scan language from the images");
   });
 });

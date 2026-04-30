@@ -8,7 +8,9 @@ import { useAppTheme } from "../../src/theme/colors";
 export default function AdminHomeScreen() {
   const { colors } = useAppTheme();
   const drafts = trpc.admin.listDraftQuestionPapers.useQuery();
+  const published = trpc.admin.listPublishedQuestionPapers.useQuery();
   const totalDrafts = drafts.data?.length ?? 0;
+  const totalPublished = published.data?.length ?? 0;
   const totalQuestions = drafts.data?.reduce((sum, draft) => sum + Number(draft.questionCount), 0) ?? 0;
 
   return (
@@ -28,13 +30,19 @@ export default function AdminHomeScreen() {
           <Text style={[styles.statValue, { color: colors.text }]}>{totalQuestions}</Text>
           <Text style={[styles.statLabel, { color: colors.mutedText }]}>Draft questions</Text>
         </View>
+        <View style={[styles.divider, { backgroundColor: colors.border }]} />
+        <View style={styles.statItem}>
+          <Text style={[styles.statValue, { color: colors.text }]}>{totalPublished}</Text>
+          <Text style={[styles.statLabel, { color: colors.mutedText }]}>Published papers</Text>
+        </View>
       </View>
 
       <View style={[styles.panel, { backgroundColor: colors.surface, borderColor: colors.border }]}>
         <Text style={[styles.panelTitle, { color: colors.text }]}>Question papers</Text>
-        <Text style={[styles.subtitle, { color: colors.mutedText }]}>Create a new paper from scanned images or continue reviewing draft papers.</Text>
+        <Text style={[styles.subtitle, { color: colors.mutedText }]}>Create a new paper from scanned images, continue reviewing drafts, or move published papers back into drafts.</Text>
         <AppButton title="Import scanned paper" onPress={() => router.push("/admin/import")} />
         <AppButton title="Draft question papers" variant="secondary" onPress={() => router.push("/admin/drafts")} />
+        <AppButton title="Published question papers" variant="secondary" onPress={() => router.push("/admin/published")} />
       </View>
     </Screen>
   );

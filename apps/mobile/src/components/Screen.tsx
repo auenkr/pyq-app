@@ -1,19 +1,20 @@
-import { PropsWithChildren } from "react";
+import { PropsWithChildren, type RefObject } from "react";
 import { ScrollView, StyleSheet, View, type ViewStyle } from "react-native";
 import { useAppTheme } from "../theme/colors";
 
 type Props = PropsWithChildren<{
   scroll?: boolean;
   contentStyle?: ViewStyle;
+  scrollRef?: RefObject<ScrollView | null>;
 }>;
 
-export function Screen({ children, scroll = false, contentStyle }: Props) {
+export function Screen({ children, scroll = false, contentStyle, scrollRef }: Props) {
   const { colors } = useAppTheme();
   const style = [styles.content, contentStyle];
 
   if (scroll) {
     return (
-      <ScrollView style={[styles.root, { backgroundColor: colors.background }]} contentContainerStyle={style}>
+      <ScrollView ref={scrollRef} style={[styles.root, { backgroundColor: colors.background }]} contentContainerStyle={style}>
         {children}
       </ScrollView>
     );

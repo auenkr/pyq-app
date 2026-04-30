@@ -15,7 +15,6 @@ export const userRole = pgEnum("user_role", ["admin", "client"]);
 export const questionSetStatus = pgEnum("question_set_status", ["draft", "published"]);
 export const ocrImportStatus = pgEnum("ocr_import_status", ["pending", "processing", "completed", "failed"]);
 export const optionKey = pgEnum("option_key", ["A", "B", "C", "D"]);
-export const scanLanguage = pgEnum("scan_language", ["english", "hindi"]);
 
 export const users = pgTable("users", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -76,7 +75,6 @@ export const ocrImports = pgTable("ocr_imports", {
   id: uuid("id").primaryKey().defaultRandom(),
   questionSetId: uuid("question_set_id").notNull().references(() => questionSets.id, { onDelete: "cascade" }),
   status: ocrImportStatus("status").notNull().default("pending"),
-  language: scanLanguage("language").notNull().default("english"),
   imagePaths: jsonb("image_paths").$type<string[]>().notNull().default(sql`'[]'::jsonb`),
   rawResult: jsonb("raw_result"),
   errorMessage: text("error_message"),

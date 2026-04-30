@@ -14,6 +14,18 @@ const mimeTypes: Record<string, string> = {
   ".webp": "image/webp"
 };
 
+export function buildQuestionExtractionSystemPrompts() {
+  return [
+    "Extract MCQ questions from scanned exam paper images.",
+    "Return only structured data matching the schema.",
+    "Each question must have exactly four options: A, B, C, D.",
+    "Do not include question numbers, serial numbers, prefixes, or labels copied from the paper in questionText.",
+    "Remove leading numbering such as 1., 01., (1), Q1, Q.1, or similar layout markers from questionText.",
+    "If the answer key or explanation is not visible, infer the most likely correct option from the question and provide a short explanation. Generate answer explanation in same language as question.",
+    "Detect the scan language from the images and preserve that original language and wording after stripping numbering and obvious scan/layout artifacts."
+  ];
+}
+
 export class GemmaQuestionExtractionService implements OcrService {
   async extractQuestions(input: OcrInput): Promise<ReviewedQuestion[]> {
     if (!config.googleApiKey) {
@@ -37,13 +49,7 @@ export class GemmaQuestionExtractionService implements OcrService {
       modelOptions: {
         responseMimeType: "application/json"
       } as never,
-      systemPrompts: [
-        "Extract MCQ questions from scanned exam paper images.",
-        "Return only structured data matching the schema.",
-        "Each question must have exactly four options: A, B, C, D.",
-        "If the answer key or explanation is not visible, set correctOption to A and explanation to an empty string for admin review.",
-        "Preserve the original language and wording. The scan language is " + input.language + "."
-      ],
+      systemPrompts: buildQuestionExtractionSystemPrompts(),
       messages: [
         {
           role: "user",

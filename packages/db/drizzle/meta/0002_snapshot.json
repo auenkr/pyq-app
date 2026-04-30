@@ -70,14 +70,6 @@
           "notNull": true,
           "default": "'pending'"
         },
-        "language": {
-          "name": "language",
-          "type": "scan_language",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'english'"
-        },
         "image_paths": {
           "name": "image_paths",
           "type": "jsonb",
@@ -746,14 +738,6 @@
       "values": [
         "draft",
         "published"
-      ]
-    },
-    "public.scan_language": {
-      "name": "scan_language",
-      "schema": "public",
-      "values": [
-        "english",
-        "hindi"
       ]
     },
     "public.user_role": {
