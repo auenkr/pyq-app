@@ -35,6 +35,7 @@
       "dependencies": {
         "@better-auth/expo": "^1.6.9",
         "@pyq/api-client": "workspace:*",
+        "@pyq/shared": "workspace:*",
         "@tanstack/react-query": "^5.90.7",
         "@trpc/client": "^11.7.2",
         "@trpc/react-query": "^11.7.2",

@@ -18,7 +18,6 @@ export const optionKey = pgEnum("option_key", ["A", "B", "C", "D"]);
 
 export const users = pgTable("users", {
   id: uuid("id").primaryKey().defaultRandom(),
-  username: text("username").unique(),
   name: text("name").notNull(),
   email: text("email").notNull().unique(),
   passwordHash: text("password_hash"),

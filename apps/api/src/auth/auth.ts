@@ -2,11 +2,20 @@ import { expo } from "@better-auth/expo";
 import { accounts, db, sessions, users, verifications } from "@pyq/db";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { betterAuth } from "better-auth";
+import { emailOTP } from "better-auth/plugins";
 import { config } from "../config";
+import { createEmailService, sendOtpEmail } from "../email";
+
+const emailService = createEmailService();
 
 export const auth = betterAuth({
   appName: "PYQ App",
   baseURL: config.betterAuthUrl,
+  advanced: {
+    database: {
+      generateId: "uuid"
+    }
+  },
   database: drizzleAdapter(db, {
     provider: "pg",
     schema: {
@@ -20,7 +29,14 @@ export const auth = betterAuth({
       verification: verifications
     }
   }),
-  plugins: [expo()],
+  plugins: [
+    expo(),
+    emailOTP({
+      async sendVerificationOTP({ email, otp, type }) {
+        await sendOtpEmail(emailService, email, otp, type);
+      }
+    })
+  ],
   emailAndPassword: {
     enabled: true,
     requireEmailVerification: false

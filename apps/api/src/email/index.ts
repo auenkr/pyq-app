@@ -11,12 +11,14 @@ export function createEmailService(): EmailService {
   }
 }
 
-export async function sendVerificationEmail(emailService: EmailService, to: string, token: string) {
-  const verifyUrl = `${config.appBaseUrl}/auth/verify-email?token=${encodeURIComponent(token)}`;
+export async function sendOtpEmail(emailService: EmailService, to: string, otp: string, type: "sign-in" | "email-verification" | "forget-password" | "change-email") {
+  const subject = type === "forget-password" ? "Your PYQ App password reset OTP" : "Your PYQ App verification OTP";
+  const action = type === "forget-password" ? "reset your password" : "continue";
+
   await emailService.send({
     to,
-    subject: "Verify your PYQ App email",
-    html: `<p>Verify your email to finish signup.</p><p><a href="${verifyUrl}">Verify email</a></p>`,
-    text: `Verify your email: ${verifyUrl}`
+    subject,
+    html: `<p>Use this one-time password to ${action}.</p><p style="font-size:24px;font-weight:700;letter-spacing:4px">${otp}</p><p>This code expires soon.</p>`,
+    text: `Use this OTP to ${action}: ${otp}`
   });
 }

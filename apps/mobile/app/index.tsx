@@ -2,6 +2,7 @@ import { router } from "expo-router";
 import { useEffect, useState } from "react";
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from "react-native";
 import { trpc } from "@pyq/api-client";
+import { loginInputSchema } from "@pyq/shared";
 import { AppButton } from "../src/components/AppButton";
 import { LogoButton } from "../src/components/LogoButton";
 import { Screen } from "../src/components/Screen";
@@ -36,9 +37,19 @@ export default function LoginScreen() {
 
   async function handleSignIn() {
     setErrorMessage(null);
-    const result = await authClient.signIn.email({
+    const parsed = loginInputSchema.safeParse({
       email,
       password
+    });
+
+    if (!parsed.success) {
+      setErrorMessage(parsed.error.issues[0]?.message ?? "Please enter a valid email and password");
+      return;
+    }
+
+    const result = await authClient.signIn.email({
+      email: parsed.data.email,
+      password: parsed.data.password
     });
 
     if (result.error) {

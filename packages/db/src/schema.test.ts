@@ -5,6 +5,7 @@ import { accounts, questions, sessions, users, verifications } from "./schema";
 describe("database schema", () => {
   test("users include better auth-compatible profile fields", () => {
     const columns = getTableColumns(users);
+    expect(columns.username).toBeUndefined();
     expect(columns.name).toBeDefined();
     expect(columns.role).toBeDefined();
     expect(columns.emailVerified).toBeDefined();

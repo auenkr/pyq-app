@@ -24,7 +24,10 @@ export default function RootLayout() {
         <Stack.Screen name="admin/drafts/[id]" options={{ title: "Edit draft" }} />
         <Stack.Screen name="admin/published" options={{ title: "Published papers" }} />
         <Stack.Screen name="admin/published/[id]" options={{ title: "Published paper" }} />
+        <Stack.Screen name="profile/index" options={{ title: "Profile" }} />
         <Stack.Screen name="practice/index" options={{ title: "Practice" }} />
+        <Stack.Screen name="practice/test" options={{ title: "Test" }} />
+        <Stack.Screen name="practice/result" options={{ title: "Result" }} />
       </Stack>
       <StatusBar style={scheme === "dark" ? "light" : "dark"} />
     </ApiProvider>

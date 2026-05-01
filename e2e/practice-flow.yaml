@@ -1,9 +1,9 @@
 appId: com.pyq.app
 ---
 - launchApp
-- tapOn: "Username"
-- inputText: "student1"
+- tapOn: "Email"
+- inputText: "student1@example.com"
 - tapOn: "Password"
 - inputText: "password123"
-- tapOn: "Login"
+- tapOn: "Sign in"
 - assertVisible: "Practice PYQs"

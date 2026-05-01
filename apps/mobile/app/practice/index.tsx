@@ -1,41 +1,59 @@
+import { router } from "expo-router";
 import { useMemo, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { trpc } from "@pyq/api-client";
 import { AppButton } from "../../src/components/AppButton";
-import { QuestionCard } from "../../src/components/QuestionCard";
+import { LoadingOverlay } from "../../src/components/LoadingOverlay";
 import { Screen } from "../../src/components/Screen";
+import { TextField } from "../../src/components/TextField";
 import { useAppTheme } from "../../src/theme/colors";
 
 export default function PracticeScreen() {
   const exams = trpc.practice.listExams.useQuery();
+  const utils = trpc.useUtils();
+  const [searchTerm, setSearchTerm] = useState("");
   const [examId, setExamId] = useState<string | null>(null);
   const years = trpc.practice.listYears.useQuery({ examId: examId ?? "" }, { enabled: Boolean(examId) });
   const [year, setYear] = useState<number | null>(null);
   const sets = trpc.practice.listSets.useQuery({ examId: examId ?? "", year: year ?? 0 }, { enabled: Boolean(examId && year) });
   const [questionSetId, setQuestionSetId] = useState<string | null>(null);
-  const questions = trpc.practice.getPracticeQuestions.useQuery({ questionSetId: questionSetId ?? "" }, { enabled: Boolean(questionSetId) });
-  const [index, setIndex] = useState(0);
-  const [selected, setSelected] = useState<"A" | "B" | "C" | "D" | undefined>();
-  const [correctOption, setCorrectOption] = useState<"A" | "B" | "C" | "D" | undefined>();
-  const submitAnswer = trpc.practice.submitAnswer.useMutation({
-    onSuccess(data) {
-      setCorrectOption(data.correctOption);
-    }
-  });
-  const skipQuestion = trpc.practice.recordSkip.useMutation();
-  const current = questions.data?.[index];
+  const [loadingSetId, setLoadingSetId] = useState<string | null>(null);
   const { colors } = useAppTheme();
 
-  const progress = useMemo(() => {
-    const total = questions.data?.length ?? 0;
-    return total ? `${index + 1} / ${total}` : "";
-  }, [index, questions.data?.length]);
+  const filteredExams = useMemo(() => {
+    const query = searchTerm.trim().toLowerCase();
+    if (!query) return exams.data ?? [];
+    return (exams.data ?? []).filter((exam) => exam.name.toLowerCase().includes(query));
+  }, [exams.data, searchTerm]);
 
-  function move(delta: number) {
-    const total = questions.data?.length ?? 0;
-    setIndex((value) => Math.min(Math.max(value + delta, 0), Math.max(total - 1, 0)));
-    setSelected(undefined);
-    setCorrectOption(undefined);
+  const selectedExam = useMemo(
+    () => exams.data?.find((exam) => exam.id === examId) ?? null,
+    [examId, exams.data]
+  );
+  const selectedSet = useMemo(
+    () => sets.data?.find((set) => set.id === questionSetId) ?? null,
+    [questionSetId, sets.data]
+  );
+  const canStart = Boolean(selectedExam && year && selectedSet);
+
+  async function handleStart() {
+    if (!selectedExam || !year || !selectedSet) return;
+
+    setLoadingSetId(selectedSet.id);
+    try {
+      await utils.practice.getPracticeQuestions.fetch({ questionSetId: selectedSet.id });
+      router.push({
+        pathname: "/practice/test",
+        params: {
+          questionSetId: selectedSet.id,
+          examName: selectedExam.name,
+          year: String(year),
+          setCode: selectedSet.setCode
+        }
+      });
+    } finally {
+      setLoadingSetId(null);
+    }
   }
 
   return (
@@ -43,18 +61,45 @@ export default function PracticeScreen() {
       <View style={styles.header}>
         <Text style={[styles.title, { color: colors.text }]}>Practice PYQs</Text>
         <Text style={[styles.subtitle, { color: colors.mutedText }]}>Choose a paper set and answer one question at a time.</Text>
+        <AppButton title="Profile" variant="secondary" onPress={() => router.push("/profile")} />
       </View>
       <View style={[styles.panel, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+        <TextField
+          label="Search exams"
+          placeholder="Type exam name"
+          value={searchTerm}
+          onChangeText={setSearchTerm}
+          autoCapitalize="none"
+          autoCorrect={false}
+        />
         <Text style={[styles.label, { color: colors.mutedText }]}>Exam</Text>
         <View style={styles.row}>
-          {exams.data?.map((exam) => (
-            <Choice key={exam.id} label={exam.name} active={examId === exam.id} onPress={() => setExamId(exam.id)} />
+          {filteredExams.map((exam) => (
+            <Choice
+              key={exam.id}
+              label={exam.name}
+              active={examId === exam.id}
+              onPress={() => {
+                setExamId(exam.id);
+                setYear(null);
+                setQuestionSetId(null);
+              }}
+            />
           ))}
         </View>
+        {!filteredExams.length ? <Text style={[styles.helper, { color: colors.mutedText }]}>No exams match that search.</Text> : null}
         <Text style={[styles.label, { color: colors.mutedText }]}>Year</Text>
         <View style={styles.row}>
           {years.data?.map((item) => (
-            <Choice key={item} label={String(item)} active={year === item} onPress={() => setYear(item)} />
+            <Choice
+              key={item}
+              label={String(item)}
+              active={year === item}
+              onPress={() => {
+                setYear(item);
+                setQuestionSetId(null);
+              }}
+            />
           ))}
         </View>
         <Text style={[styles.label, { color: colors.mutedText }]}>Set</Text>
@@ -63,32 +108,11 @@ export default function PracticeScreen() {
             <Choice key={set.id} label={`Set ${set.setCode}`} active={questionSetId === set.id} onPress={() => setQuestionSetId(set.id)} />
           ))}
         </View>
+        <AppButton title="Start test" disabled={!canStart || Boolean(loadingSetId)} onPress={() => void handleStart()} />
       </View>
 
-      {current ? (
-        <View style={[styles.panel, styles.practice, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-          <Text style={[styles.progress, { color: colors.mutedText }]}>{progress}</Text>
-          <QuestionCard
-            question={current}
-            selected={selected}
-            correctOption={correctOption}
-            onSelect={(option) => {
-              setSelected(option);
-              submitAnswer.mutate({ questionId: current.id, selectedOption: option });
-            }}
-          />
-          <View style={styles.row}>
-            <AppButton title="Previous" variant="secondary" onPress={() => move(-1)} />
-            <AppButton title="Skip" variant="ghost" onPress={() => {
-              skipQuestion.mutate({ questionId: current.id });
-              move(1);
-            }} />
-            <AppButton title="Next" onPress={() => move(1)} />
-          </View>
-        </View>
-      ) : (
-        <Text style={[styles.empty, { color: colors.mutedText }]}>Select an exam, year, and set to begin.</Text>
-      )}
+      <Text style={[styles.empty, { color: colors.mutedText }]}>Select an exam, year, and set to begin.</Text>
+      {loadingSetId ? <LoadingOverlay title="Preparing test" message="Fetching all questions for the selected paper." /> : null}
     </Screen>
   );
 }
@@ -123,7 +147,6 @@ const styles = StyleSheet.create({
   label: { fontSize: 13, fontWeight: "800" },
   choice: { borderRadius: 8, borderWidth: 1, minHeight: 42, justifyContent: "center", paddingHorizontal: 14, paddingVertical: 10 },
   choiceText: { fontSize: 15, fontWeight: "700" },
-  practice: { gap: 16 },
-  progress: { fontSize: 14, fontWeight: "700" },
+  helper: { fontSize: 14, lineHeight: 20 },
   empty: { fontSize: 15, lineHeight: 22 }
 });

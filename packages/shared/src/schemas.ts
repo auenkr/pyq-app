@@ -11,6 +11,13 @@ export const signupInputSchema = z.object({
   password: z.string().min(8).max(128)
 });
 
+export const signupFormSchema = signupInputSchema.extend({
+  confirmPassword: z.string().min(1, "Please confirm your password")
+}).refine((data) => data.password === data.confirmPassword, {
+  message: "Passwords do not match",
+  path: ["confirmPassword"]
+});
+
 export const loginInputSchema = z.object({
   email: z.email(),
   password: z.string().min(1)
@@ -67,5 +74,6 @@ export const skipQuestionInputSchema = z.object({
 });
 
 export type SignupInput = z.infer<typeof signupInputSchema>;
+export type SignupFormInput = z.infer<typeof signupFormSchema>;
 export type LoginInput = z.infer<typeof loginInputSchema>;
 export type ReviewedQuestion = z.infer<typeof reviewedQuestionSchema>;

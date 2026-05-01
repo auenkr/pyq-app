@@ -6,5 +6,7 @@ appId: com.pyq.app
 - inputText: "student1@example.com"
 - tapOn: "Password"
 - inputText: "password123"
+- tapOn: "Confirm password"
+- inputText: "password123"
 - tapOn: "Create account"
 - assertVisible: "Practice PYQs"
