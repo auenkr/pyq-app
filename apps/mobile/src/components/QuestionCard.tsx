@@ -7,24 +7,25 @@ type Question = {
   optionB: string;
   optionC: string;
   optionD: string;
-  explanation?: string | null;
 };
 
 type Props = {
   question: Question;
+  optionOrder?: Array<"A" | "B" | "C" | "D">;
   selected?: "A" | "B" | "C" | "D";
   correctOption?: "A" | "B" | "C" | "D";
   onSelect: (option: "A" | "B" | "C" | "D") => void;
 };
 
-export function QuestionCard({ question, selected, correctOption, onSelect }: Props) {
+export function QuestionCard({ question, optionOrder = ["A", "B", "C", "D"], selected, correctOption, onSelect }: Props) {
   const { colors } = useAppTheme();
-  const options = [
-    ["A", question.optionA],
-    ["B", question.optionB],
-    ["C", question.optionC],
-    ["D", question.optionD]
-  ] as const;
+  const optionLabels = {
+    A: question.optionA,
+    B: question.optionB,
+    C: question.optionC,
+    D: question.optionD
+  } as const;
+  const options = optionOrder.map((key) => [key, optionLabels[key]]) as ReadonlyArray<readonly ["A" | "B" | "C" | "D", string]>;
 
   return (
     <View style={styles.card}>
@@ -56,7 +57,6 @@ export function QuestionCard({ question, selected, correctOption, onSelect }: Pr
       {selected && correctOption && selected === correctOption ? (
         <Text style={[styles.feedback, { color: colors.success }]}>Correct</Text>
       ) : null}
-      {selected && question.explanation ? <Text style={[styles.explanation, { color: colors.mutedText }]}>{question.explanation}</Text> : null}
     </View>
   );
 }
@@ -81,8 +81,5 @@ const styles = StyleSheet.create({
   },
   feedback: {
     fontWeight: "600"
-  },
-  explanation: {
-    lineHeight: 21
   }
 });

@@ -160,26 +160,14 @@ export default function EditDraftQuestionPaperScreen() {
   return (
     <View style={styles.root}>
       <Screen scroll scrollRef={scrollRef} contentStyle={styles.container}>
-        <Stack.Screen
-          options={{
-            headerRight: () => (
-              <Pressable
-                accessibilityRole="button"
-                disabled={!canPublish || Boolean(loadingState)}
-                hitSlop={10}
-                onPress={() => void publish()}
-                style={({ pressed }) => ({
-                  opacity: !canPublish || loadingState ? 0.45 : pressed ? 0.72 : 1
-                })}
-              >
-                <Text style={[styles.headerAction, { color: colors.primary }]}>Publish</Text>
-              </Pressable>
-            )
-          }}
-        />
+        <Stack.Screen options={{ headerRight: () => null }} />
         <View style={styles.header}>
-        <Text style={[styles.title, { color: colors.text }]}>{paper.data?.paper.examName ?? "Draft paper"}</Text>
-        <Text style={[styles.subtitle, { color: colors.mutedText }]}>Edit details, review questions, and publish when ready.</Text>
+          <Text style={[styles.title, { color: colors.text }]}>{paper.data?.paper.examName ?? "Draft paper"}</Text>
+          <Text style={[styles.subtitle, { color: colors.mutedText }]}>Edit details, review questions, and publish when ready.</Text>
+          <View style={styles.headerActions}>
+            <AppButton title="Publish" variant="secondary" disabled={!canPublish || Boolean(loadingState)} onPress={() => void publish()} style={styles.headerButton} />
+            <AppButton title="Save draft" disabled={!canPublish || Boolean(loadingState)} onPress={() => void saveDrafts()} style={styles.headerButton} />
+          </View>
         </View>
 
         <View style={[styles.panel, { backgroundColor: colors.surface, borderColor: colors.border }]}>
@@ -256,7 +244,6 @@ export default function EditDraftQuestionPaperScreen() {
                   </Pressable>
                 ))}
               </View>
-              <TextField label="Explanation" placeholder="Optional explanation" multiline value={draft.explanation ?? ""} onChangeText={(explanation) => updateDraft(index, { explanation })} />
             </View>
           );
         })}
@@ -265,7 +252,6 @@ export default function EditDraftQuestionPaperScreen() {
           <Text style={[styles.subtitle, { color: canPublish ? colors.success : colors.danger }]}>
             {canPublish ? "Ready to save and publish" : "All questions need text, four options, and a marked answer before saving."}
           </Text>
-          <AppButton title="Save draft" onPress={() => void saveDrafts()} disabled={!canPublish} />
           {publishSet.error ? <Text style={[styles.warning, { color: colors.danger }]}>{publishSet.error.message}</Text> : null}
           {deleteDraft.error ? <Text style={[styles.warning, { color: colors.danger }]}>{deleteDraft.error.message}</Text> : null}
         </View>
@@ -279,8 +265,9 @@ const styles = StyleSheet.create({
   root: { flex: 1 },
   container: { gap: 16, paddingBottom: 36 },
   header: { gap: 6 },
+  headerActions: { flexDirection: "row", gap: 10, justifyContent: "flex-end", paddingTop: 6 },
+  headerButton: { flex: 1 },
   title: { fontSize: 28, fontWeight: "800" },
-  headerAction: { fontSize: 15, fontWeight: "800" },
   subtitle: { fontSize: 15, lineHeight: 22 },
   panel: { borderRadius: 8, borderWidth: 1, gap: 12, padding: 16 },
   panelHeader: { alignItems: "center", flexDirection: "row", justifyContent: "space-between", gap: 12 },

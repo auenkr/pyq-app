@@ -41,19 +41,24 @@ export function resolveApiKeySource(provider: ModelProvider) {
   return "missing";
 }
 
-function resolveTruestedOrigin(origins: string): string[] {
+function resolveTrustedOrigins(origins: string): string[] {
   if (origins.length === 0) {
     return [
       "exp://**",
       "pyq://**",
       "http://localhost:*",
       "http://127.0.0.1:*"
-    ]
+    ];
   }
-  return origins.split(",");
+
+  return origins
+    .split(",")
+    .map((origin) => origin.trim())
+    .filter(Boolean);
 }
 
 const questionExtractionProvider = resolveModelProvider();
+const rawTrustedOrigins = process.env.TRUSTED_ORIGINS ?? process.env.TRUESTED_ORIGINS ?? "";
 
 export const config = {
   apiHost: process.env.API_HOST ?? "0.0.0.0",
@@ -68,5 +73,5 @@ export const config = {
   groqApiKey: process.env.GROQ_API_KEY ?? "",
   questionExtractionApiKeySource: resolveApiKeySource(questionExtractionProvider),
   questionExtractionModel: resolveQuestionExtractionModel(questionExtractionProvider),
-  truestedOrigins: resolveTruestedOrigin(process.env.TRUESTED_ORIGINS ?? ""),
+  trustedOrigins: resolveTrustedOrigins(rawTrustedOrigins),
 };

@@ -11,6 +11,7 @@ export function AppButton({ title, variant = "primary", disabled, style, ...prop
   const { colors } = useAppTheme();
   const isPrimary = variant === "primary";
   const isGhost = variant === "ghost";
+  const isSecondary = variant === "secondary";
 
   return (
     <Pressable
@@ -20,14 +21,21 @@ export function AppButton({ title, variant = "primary", disabled, style, ...prop
         styles.button,
         {
           backgroundColor: isPrimary ? colors.primary : isGhost ? "transparent" : colors.surfaceMuted,
-          borderColor: isGhost ? "transparent" : isPrimary ? colors.primary : colors.border,
+          borderColor: isPrimary ? colors.primary : colors.border,
           opacity: disabled ? 0.45 : pressed ? 0.78 : 1
         },
         style
       ]}
       {...props}
     >
-      <Text style={[styles.text, { color: isPrimary ? colors.primaryText : colors.text }]}>{title}</Text>
+      <Text
+        style={[
+          styles.text,
+          { color: isPrimary ? colors.primaryText : isGhost ? colors.mutedText : isSecondary ? colors.text : colors.text }
+        ]}
+      >
+        {title}
+      </Text>
     </Pressable>
   );
 }

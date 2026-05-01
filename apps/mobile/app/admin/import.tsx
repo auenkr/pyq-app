@@ -182,7 +182,6 @@ export default function AdminScreen() {
                 </Pressable>
               ))}
             </View>
-            <TextField label="Explanation" placeholder="Optional explanation" multiline value={draft.explanation ?? ""} onChangeText={(explanation) => updateDraft(index, { explanation })} />
           </View>
         ))}
 

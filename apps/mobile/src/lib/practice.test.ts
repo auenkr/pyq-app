@@ -1,5 +1,14 @@
-import { beforeEach, describe, expect, test } from "bun:test";
-import { clearStoredPracticeResult, getStoredPracticeResult, gradeAnswer, nextQuestionIndex, savePracticeResult } from "./practice";
+import { beforeEach, describe, expect, test } from "vitest";
+import {
+  applyPracticeQuestionLayout,
+  clearStoredPracticeResult,
+  createPracticeQuestionLayout,
+  getStoredPracticeResult,
+  gradeAnswer,
+  isValidPracticeQuestionLayout,
+  nextQuestionIndex,
+  savePracticeResult
+} from "./practice";
 
 describe("practice logic", () => {
   beforeEach(async () => {
@@ -18,6 +27,7 @@ describe("practice logic", () => {
   });
 
   test("stores and clears saved practice attempts", async () => {
+    const layout = createPracticeQuestionLayout([{ id: "q1" }, { id: "q2" }, { id: "q3" }]);
     await savePracticeResult({
       questionSetId: "set-1",
       examName: "SSC",
@@ -29,6 +39,7 @@ describe("practice logic", () => {
       answeredCount: 2,
       skippedCount: 1,
       completed: true,
+      layout,
       answers: {
         q1: { selectedOption: "A", correct: true, skipped: false }
       }
@@ -37,5 +48,20 @@ describe("practice logic", () => {
     expect((await getStoredPracticeResult("set-1"))?.examName).toBe("SSC");
     await clearStoredPracticeResult("set-1");
     expect(await getStoredPracticeResult("set-1")).toBeNull();
+  });
+
+  test("creates and applies a stable shuffled question layout", () => {
+    const questions = [
+      { id: "q1", correctOption: "A" as const },
+      { id: "q2", correctOption: "B" as const },
+      { id: "q3", correctOption: "C" as const }
+    ];
+
+    const layout = createPracticeQuestionLayout(questions);
+    expect(isValidPracticeQuestionLayout(layout, questions)).toBe(true);
+
+    const orderedQuestions = applyPracticeQuestionLayout(questions, layout);
+    expect(orderedQuestions).toHaveLength(3);
+    expect(orderedQuestions.every((question) => question.optionOrder.length === 4)).toBe(true);
   });
 });

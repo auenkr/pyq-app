@@ -1,0 +1,11 @@
+services:
+  api:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.api
+    container_name: pyq-api
+    restart: unless-stopped
+    env_file:
+      - ./.env.api
+    ports:
+      - "4000:4000"

@@ -49,8 +49,12 @@ export const reviewedQuestionSchema = z.object({
   optionC: z.string().trim().min(1),
   optionD: z.string().trim().min(1),
   correctOption: optionKeySchema,
-  explanation: z.string().trim().optional(),
   order: z.number().int().min(0)
+});
+
+export const reportQuestionInputSchema = z.object({
+  questionId: z.string().uuid(),
+  comment: z.string().trim().min(3).max(1000)
 });
 
 export const saveDraftQuestionSetInputSchema = z.object({
@@ -65,3 +69,4 @@ export type SignupInput = z.infer<typeof signupInputSchema>;
 export type SignupFormInput = z.infer<typeof signupFormSchema>;
 export type LoginInput = z.infer<typeof loginInputSchema>;
 export type ReviewedQuestion = z.infer<typeof reviewedQuestionSchema>;
+export type ReportQuestionInput = z.infer<typeof reportQuestionInputSchema>;

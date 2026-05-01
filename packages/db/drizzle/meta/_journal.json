@@ -50,6 +50,13 @@
       "when": 1777609155178,
       "tag": "0006_drop_transient_tables",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1777643175171,
+      "tag": "0007_melted_lionheart",
+      "breakpoints": true
     }
   ]
 }

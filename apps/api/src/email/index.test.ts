@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, test } from "vitest";
 import { sendOtpEmail, sendVerificationLinkEmail } from "./index";
 import type { EmailService, SendEmailInput } from "./EmailService";
 

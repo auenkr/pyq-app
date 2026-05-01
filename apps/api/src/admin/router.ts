@@ -181,7 +181,6 @@ export function createAdminRouter(ocrService: OcrService) {
               optionC: question.optionC,
               optionD: question.optionD,
               correctOption: question.correctOption,
-              explanation: question.explanation,
               order: question.order,
               answerMarked: true
             })));
@@ -227,10 +226,6 @@ export function createAdminRouter(ocrService: OcrService) {
                 value: question.correctOption
               }))),
               answerMarked: true,
-              explanation: buildCaseSql("explanation", existingQuestions.map((question) => ({
-                id: question.id,
-                value: question.explanation ?? null
-              }))),
               order: buildCaseSql("order", existingQuestions.map((question) => ({
                 id: question.id,
                 value: question.order
@@ -288,7 +283,6 @@ export function createAdminRouter(ocrService: OcrService) {
           optionD: question.optionD,
           correctOption: question.correctOption,
           answerMarked: true,
-          explanation: question.explanation,
           order: question.order
         }))).returning()
         : [];

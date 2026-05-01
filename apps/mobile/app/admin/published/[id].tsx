@@ -28,7 +28,6 @@ export default function PublishedQuestionPaperDetailScreen() {
             <Text style={[styles.optionText, { color: colors.text }]}>D. {question.optionD}</Text>
           </View>
           <Text style={[styles.answer, { color: colors.success }]}>Correct answer: {question.correctOption}</Text>
-          {question.explanation ? <Text style={[styles.explanation, { color: colors.mutedText }]}>{question.explanation}</Text> : null}
         </View>
       )) : (
         <View style={[styles.panel, { backgroundColor: colors.surface, borderColor: colors.border }]}>
@@ -52,6 +51,5 @@ const styles = StyleSheet.create({
   options: { gap: 8 },
   optionText: { fontSize: 15, lineHeight: 22 },
   answer: { fontSize: 14, fontWeight: "800" },
-  explanation: { fontSize: 14, lineHeight: 21 },
   error: { fontSize: 14, fontWeight: "700" }
 });

@@ -8,15 +8,11 @@ export type EditableDraftQuestion = {
   optionD: string;
   correctOption: "A" | "B" | "C" | "D";
   answerMarked?: boolean;
-  explanation?: string | null;
   order: number;
 };
 
 export function normalizeDraftQuestion(question: EditableDraftQuestion) {
-  return {
-    ...question,
-    explanation: question.explanation ?? ""
-  };
+  return question;
 }
 
 export function normalizeDraftQuestions(questions: EditableDraftQuestion[]) {

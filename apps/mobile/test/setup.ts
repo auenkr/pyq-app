@@ -1,8 +1,8 @@
-import { mock } from "bun:test";
+import { vi } from "vitest";
 
 const secureStore = new Map<string, string>();
 
-mock.module("expo-secure-store", () => ({
+vi.mock("expo-secure-store", () => ({
   getItemAsync(key: string) {
     return Promise.resolve(secureStore.get(key) ?? null);
   },

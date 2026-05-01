@@ -13,7 +13,7 @@ export function buildQuestionExtractionSystemPrompts() {
     "Each question must have exactly four options: A, B, C, D.",
     "Do not include question numbers, serial numbers, prefixes, or labels copied from the paper in questionText.",
     "Remove leading numbering such as 1., 01., (1), Q1, Q.1, or similar layout markers from questionText.",
-    "If the answer key or explanation is not visible, infer the most likely correct option from the question and provide a short explanation. Generate answer explanation in same language as question.",
+    "If the answer key is not visible, infer the most likely correct option from the question.",
     "Detect the scan language from the images and preserve that original language and wording after stripping numbering and obvious scan/layout artifacts."
   ];
 }
@@ -94,7 +94,6 @@ export class GemmaQuestionExtractionService implements OcrService {
       optionC: question.optionC,
       optionD: question.optionD,
       correctOption: question.correctOption,
-      explanation: question.explanation,
       order: index
     }));
 

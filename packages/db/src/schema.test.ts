@@ -1,13 +1,13 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, test } from "vitest";
 import { getTableColumns } from "drizzle-orm";
-import { accounts, questions, sessions, users, verifications } from "./schema";
+import { accounts, questionReports, questions, sessions, users, verifications } from "./schema";
 
 describe("database schema", () => {
   test("users include better auth-compatible profile fields", () => {
     const columns = getTableColumns(users);
-    expect("username" in columns).toBeFalse();
-    expect("passwordHash" in columns).toBeFalse();
-    expect("emailVerificationToken" in columns).toBeFalse();
+    expect("username" in columns).toBe(false);
+    expect("passwordHash" in columns).toBe(false);
+    expect("emailVerificationToken" in columns).toBe(false);
     expect(columns.name).toBeDefined();
     expect(columns.role).toBeDefined();
     expect(columns.emailVerified).toBeDefined();
@@ -30,5 +30,13 @@ describe("database schema", () => {
     expect(columns.optionD).toBeDefined();
     expect(columns.correctOption).toBeDefined();
     expect(columns.answerMarked).toBeDefined();
+  });
+
+  test("question reports store user feedback", () => {
+    const columns = getTableColumns(questionReports);
+    expect(columns.questionId).toBeDefined();
+    expect(columns.reportedByUserId).toBeDefined();
+    expect(columns.reportType).toBeDefined();
+    expect(columns.comment).toBeDefined();
   });
 });

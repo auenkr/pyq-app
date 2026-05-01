@@ -1,17 +1,17 @@
 # PYQ App
 
-Bun monorepo for an Expo React Native PYQ practice app with a Bun/tRPC backend, Drizzle, PostgreSQL, Better Auth email/password authentication, OCR-based question extraction, and mobile tests.
+`pnpm` monorepo for an Expo React Native PYQ practice app with a Node/tRPC backend, Drizzle, PostgreSQL, Better Auth email/password authentication, OCR-based question extraction, and mobile tests.
 
 ## Setup
 
 ```bash
-bun install
+pnpm install
 cp .env.example .env
 docker compose up -d postgres
-bun run db:generate
-bun run db:migrate
-bun run dev:api
-bun run dev:mobile
+pnpm run db:generate
+pnpm run db:migrate
+pnpm run dev:api
+pnpm run dev:mobile
 ```
 
 Client users can sign up from the app. Admin users are not created from the mobile app; create or promote admin accounts directly in the database by setting `users.role = 'admin'`.
@@ -26,13 +26,31 @@ Question extraction uses TanStack AI with either the Google Gemini adapter or Gr
 
 Email delivery uses Brevo and requires `BREVO_API_KEY`.
 
-## Tests
-
-Backend and package tests are colocated with implementation files using `*.test.ts`.
+## Build
 
 ```bash
-bun run test:api
-bun run test:mobile
+pnpm run build
+```
+
+This produces the API bundle at `apps/api/dist/server.js`.
+
+## Tests
+
+Backend and package tests are colocated with implementation files using `*.test.ts` and run through Vitest.
+
+```bash
+pnpm run test:api
+pnpm run test:mobile
 ```
 
 Mobile E2E flows are in `e2e/` and intended for Maestro local execution once an Expo build/device target is available.
+
+## Production API URL
+
+Set the mobile app environment variable below when you want the app to talk to the deployed backend instead of localhost:
+
+```bash
+EXPO_PUBLIC_API_BASE_URL=https://pyq-api.auenkr.com
+```
+
+The full API deployment guide and Docker assets are in [deploy/README.md](/Users/golden/github.com/AuenKr/a-temp/pyq-app/deploy/README.md).

@@ -13,6 +13,7 @@ import {
 export const userRole = pgEnum("user_role", ["admin", "client"]);
 export const questionSetStatus = pgEnum("question_set_status", ["draft", "published"]);
 export const optionKey = pgEnum("option_key", ["A", "B", "C", "D"]);
+export const questionReportType = pgEnum("question_report_type", ["wrong_answer_marked"]);
 
 export const users = pgTable("users", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -93,14 +94,30 @@ export const questions = pgTable("questions", {
   optionD: text("option_d").notNull(),
   correctOption: optionKey("correct_option").notNull(),
   answerMarked: boolean("answer_marked").notNull().default(false),
-  explanation: text("explanation"),
   order: integer("order").notNull().default(0),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow()
 });
 
+export const questionReports = pgTable("question_reports", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  questionId: uuid("question_id").notNull().references(() => questions.id, { onDelete: "cascade" }),
+  reportedByUserId: uuid("reported_by_user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  reportType: questionReportType("report_type").notNull().default("wrong_answer_marked"),
+  comment: text("comment").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow()
+}, (table) => ({
+  userQuestionReportUnique: uniqueIndex("question_reports_user_question_report_type_unique").on(
+    table.questionId,
+    table.reportedByUserId,
+    table.reportType
+  )
+}));
+
 export const usersRelations = relations(users, ({ many }) => ({
-  questionSets: many(questionSets)
+  questionSets: many(questionSets),
+  questionReports: many(questionReports)
 }));
 
 export const examsRelations = relations(exams, ({ many }) => ({
@@ -112,6 +129,12 @@ export const questionSetsRelations = relations(questionSets, ({ one, many }) => 
   questions: many(questions)
 }));
 
-export const questionsRelations = relations(questions, ({ one }) => ({
-  questionSet: one(questionSets, { fields: [questions.questionSetId], references: [questionSets.id] })
+export const questionsRelations = relations(questions, ({ one, many }) => ({
+  questionSet: one(questionSets, { fields: [questions.questionSetId], references: [questionSets.id] }),
+  reports: many(questionReports)
+}));
+
+export const questionReportsRelations = relations(questionReports, ({ one }) => ({
+  question: one(questions, { fields: [questionReports.questionId], references: [questions.id] }),
+  reportedByUser: one(users, { fields: [questionReports.reportedByUserId], references: [users.id] })
 }));

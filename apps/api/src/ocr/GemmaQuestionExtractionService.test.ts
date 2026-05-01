@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, test } from "vitest";
 import { extractedQuestionsSchema } from "./extractionSchema";
 import { buildQuestionExtractionSystemPrompts } from "./GemmaQuestionExtractionService";
 
@@ -12,8 +12,7 @@ describe("Gemma question extraction schema", () => {
           optionB: "2",
           optionC: "4",
           optionD: "5",
-          correctOption: "C",
-          explanation: "Basic addition"
+          correctOption: "C"
         }
       ]
     });

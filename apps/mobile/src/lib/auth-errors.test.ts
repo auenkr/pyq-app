@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, test } from "vitest";
 import { getAuthErrorMessage } from "./auth-errors";
 
 describe("auth error messages", () => {

@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, test } from "vitest";
 import { createPracticeResultMetrics, createPracticeResultRoute, createPracticeTestRoute, filterExams, summarizePracticeAnswers } from "./practice-flow";
 
 describe("practice flow helpers", () => {

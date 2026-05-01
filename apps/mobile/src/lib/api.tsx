@@ -2,12 +2,11 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createTrpcClient, trpc } from "@pyq/api-client";
 import { PropsWithChildren, useMemo, useState } from "react";
 import { authClient } from "./auth";
-
-const apiUrl = process.env.EXPO_PUBLIC_API_URL ?? "http://localhost:4000/trpc";
+import { trpcApiUrl } from "./api-config";
 
 export function ApiProvider({ children }: PropsWithChildren) {
   const [queryClient] = useState(() => new QueryClient());
-  const trpcClient = useMemo(() => createTrpcClient(apiUrl, () => {
+  const trpcClient = useMemo(() => createTrpcClient(trpcApiUrl, () => {
     const cookie = authClient.getCookie();
     return cookie ? { cookie } : {};
   }), []);

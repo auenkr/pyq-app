@@ -11,7 +11,7 @@ const emailService = createEmailService();
 export const auth = betterAuth({
   appName: "PYQ App",
   baseURL: config.betterAuthUrl,
-  trustedOrigins: config.truestedOrigins,
+  trustedOrigins: config.trustedOrigins,
   advanced: {
     database: {
       generateId: "uuid"

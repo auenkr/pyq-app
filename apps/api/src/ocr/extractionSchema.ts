@@ -6,8 +6,7 @@ export const extractedQuestionSchema = z.object({
   optionB: z.string().min(1),
   optionC: z.string().min(1),
   optionD: z.string().min(1),
-  correctOption: z.enum(["A", "B", "C", "D"]).default("A"),
-  explanation: z.string().optional().default("")
+  correctOption: z.enum(["A", "B", "C", "D"]).default("A")
 });
 
 export const extractedQuestionsSchema = z.object({

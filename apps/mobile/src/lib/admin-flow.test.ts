@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, test } from "vitest";
 import {
   canPublishDraft,
   findDuplicateQuestionIds,
@@ -17,7 +17,6 @@ const completeDraft: EditableDraftQuestion = {
   optionD: "5",
   correctOption: "C",
   answerMarked: true,
-  explanation: null,
   order: 0
 };
 
@@ -29,8 +28,8 @@ describe("admin flow helpers", () => {
     expect(canPublishDraft(null, [completeDraft])).toBe(false);
   });
 
-  test("normalizes nullable explanations", () => {
-    expect(normalizeDraftQuestions([completeDraft])[0]?.explanation).toBe("");
+  test("keeps reviewed questions stable during normalization", () => {
+    expect(normalizeDraftQuestions([completeDraft])[0]).toEqual(completeDraft);
   });
 
   test("detects duplicate saved questions by normalized text", () => {
