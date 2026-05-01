@@ -5,7 +5,7 @@ import { trpc } from "@pyq/api-client";
 import { AppButton } from "../../src/components/AppButton";
 import { LoadingOverlay } from "../../src/components/LoadingOverlay";
 import { Screen } from "../../src/components/Screen";
-import { type PracticeAttemptResult, getStoredPracticeResult } from "../../src/lib/practice";
+import { clearStoredPracticeResult, type PracticeAttemptResult, getStoredPracticeResult } from "../../src/lib/practice";
 import { useAppTheme } from "../../src/theme/colors";
 
 export default function PracticeResultScreen() {
@@ -111,15 +111,22 @@ export default function PracticeResultScreen() {
       </View>
 
       <View style={styles.actions}>
-        <AppButton title="Retake paper" onPress={() => router.replace({
-          pathname: "/practice/test",
-          params: {
-            questionSetId,
-            examName,
-            year: String(year),
-            setCode
-          }
-        })} />
+        <AppButton
+          title="Retake paper"
+          onPress={() => {
+            void clearStoredPracticeResult(questionSetId).then(() => {
+              router.replace({
+                pathname: "/practice/test",
+                params: {
+                  questionSetId,
+                  examName,
+                  year: String(year),
+                  setCode
+                }
+              });
+            });
+          }}
+        />
         <AppButton title="Back to papers" variant="secondary" onPress={() => router.replace("/practice")} />
       </View>
     </Screen>

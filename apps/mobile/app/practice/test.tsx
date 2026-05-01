@@ -1,6 +1,6 @@
-import { router, useLocalSearchParams } from "expo-router";
+import { router, Stack, useLocalSearchParams } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { trpc } from "@pyq/api-client";
 import { AppButton } from "../../src/components/AppButton";
 import { LoadingOverlay } from "../../src/components/LoadingOverlay";
@@ -76,6 +76,9 @@ export default function PracticeTestScreen() {
     const total = questions.data?.length ?? 0;
     return total ? `${index + 1} / ${total}` : "";
   }, [index, questions.data?.length]);
+  const totalQuestions = questions.data?.length ?? 0;
+  const isFirstQuestion = index === 0;
+  const isLastQuestion = totalQuestions > 0 && index === totalQuestions - 1;
 
   useEffect(() => {
     if (!questionSetId || !questions.data || !hydrated) return;
@@ -179,18 +182,17 @@ export default function PracticeTestScreen() {
 
   return (
     <Screen scroll contentStyle={styles.container}>
-      <View style={styles.header}>
-        <Text style={[styles.title, { color: colors.text }]}>{examName}</Text>
-        <Text style={[styles.subtitle, { color: colors.mutedText }]}>Year {year} · Set {setCode}</Text>
-      </View>
-
-      <View style={[styles.panel, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-        <Text style={[styles.progress, { color: colors.mutedText }]}>{progress}</Text>
-        <Text style={[styles.summary, { color: colors.text }]}>
-          Answered {answeredCount} · Skipped {skippedCount} · Score {correctCount}
-        </Text>
-      </View>
-
+      <Stack.Screen
+        options={{
+          headerRight: () => (
+            <Pressable accessibilityRole="button" hitSlop={10} onPress={() => void handleEndExam()}>
+              {({ pressed }) => (
+                <Text style={[styles.headerAction, { color: colors.primary, opacity: pressed ? 0.72 : 1 }]}>End exam</Text>
+              )}
+            </Pressable>
+          )
+        }}
+      />
       <View style={[styles.panel, styles.practice, { backgroundColor: colors.surface, borderColor: colors.border }]}>
         <QuestionCard
           question={current}
@@ -198,14 +200,20 @@ export default function PracticeTestScreen() {
           correctOption={currentAnswer ? current.correctOption : undefined}
           onSelect={handleSelect}
         />
-        <View style={styles.actions}>
-          <AppButton title="Previous" variant="secondary" style={styles.actionButton} onPress={() => move(-1)} />
-          <AppButton title="Skip" variant="ghost" style={styles.actionButton} onPress={handleSkip} />
-          <AppButton title="Next" style={styles.actionButton} onPress={() => move(1)} />
+        <View style={[styles.panel, styles.statsPanel, { backgroundColor: colors.background, borderColor: colors.border }]}>
+          <Text style={[styles.progress, { color: colors.mutedText }]}>{progress}</Text>
+          <Text style={[styles.summary, { color: colors.text }]}>
+            Answered {answeredCount} · Skipped {skippedCount} · Score {correctCount}
+          </Text>
         </View>
-        <View style={styles.footerActions}>
-          <AppButton title="Back to papers" variant="ghost" style={styles.footerButton} onPress={() => router.back()} />
-          <AppButton title="End exam" style={styles.footerButton} onPress={() => void handleEndExam()} />
+        <View style={styles.metadata}>
+          <Text style={[styles.title, { color: colors.text }]}>{examName}</Text>
+          <Text style={[styles.subtitle, { color: colors.mutedText }]}>Year {year} · Set {setCode}</Text>
+        </View>
+        <View style={styles.actions}>
+          <AppButton title="Previous" variant="secondary" disabled={isFirstQuestion} style={styles.actionButton} onPress={() => move(-1)} />
+          <AppButton title="Skip" variant="ghost" style={styles.actionButton} onPress={handleSkip} />
+          <AppButton title="Next" disabled={isLastQuestion} style={styles.actionButton} onPress={() => move(1)} />
         </View>
       </View>
     </Screen>
@@ -215,16 +223,16 @@ export default function PracticeTestScreen() {
 const styles = StyleSheet.create({
   container: { gap: 16, paddingBottom: 36 },
   center: { flex: 1, gap: 16, justifyContent: "center", padding: 24 },
-  header: { gap: 6 },
+  metadata: { gap: 6 },
   title: { fontSize: 28, fontWeight: "800" },
   subtitle: { fontSize: 15, lineHeight: 22 },
   panel: { borderRadius: 8, borderWidth: 1, gap: 12, padding: 16 },
   practice: { gap: 16 },
+  statsPanel: { gap: 8 },
   progress: { fontSize: 14, fontWeight: "700" },
   summary: { fontSize: 15, fontWeight: "700" },
+  headerAction: { fontSize: 15, fontWeight: "800" },
   actions: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   actionButton: { flex: 1, minWidth: 92 },
-  footerActions: { flexDirection: "row", gap: 8 },
-  footerButton: { flex: 1 },
   empty: { fontSize: 15, lineHeight: 22, textAlign: "center" }
 });

@@ -32,23 +32,16 @@ export default function AdminScreen() {
   const scrollRef = useRef<ScrollView | null>(null);
   const { colors } = useAppTheme();
 
-  const createExam = trpc.admin.createExam.useMutation();
-  const createSet = trpc.admin.createQuestionSet.useMutation();
-  const uploadImages = trpc.admin.uploadQuestionImages.useMutation();
-  const runExtraction = trpc.admin.runOcrImport.useMutation();
-  const updateQuestion = trpc.admin.updateReviewedQuestion.useMutation();
+  const createDraftSet = trpc.admin.createDraftQuestionSet.useMutation();
+  const extractQuestions = trpc.admin.extractQuestionsFromImages.useMutation();
+  const saveDraftSet = trpc.admin.saveDraftQuestionSet.useMutation();
   const publishSet = trpc.admin.publishQuestionSet.useMutation();
-  const loadingState = actionState ?? (runExtraction.isPending
+  const loadingState = actionState ?? (extractQuestions.isPending
     ? {
         title: "Generating questions",
-        message: "Scanning the uploaded pages and building MCQs. This can take a minute."
+        message: "Scanning the selected pages and building MCQs. This can take a minute."
       }
-    : uploadImages.isPending
-      ? {
-          title: "Uploading scans",
-          message: "Sending your images to the API before question extraction starts."
-        }
-      : null);
+    : null);
 
   async function createQuestionSet() {
     try {
@@ -56,9 +49,8 @@ export default function AdminScreen() {
         title: "Creating paper",
         message: "Saving the paper details before you upload the scanned pages."
       });
-      const exam = await createExam.mutateAsync({ name: examName });
-      const set = await createSet.mutateAsync({
-        examId: exam.id,
+      const set = await createDraftSet.mutateAsync({
+        examName,
         year: Number(year),
         setCode
       });
@@ -81,7 +73,7 @@ export default function AdminScreen() {
     if (result.canceled) return;
 
     try {
-      const upload = await uploadImages.mutateAsync({
+      const extraction = await extractQuestions.mutateAsync({
         questionSetId,
         images: result.assets.map((asset, index) => ({
           filename: asset.fileName ?? `scan-${index}.jpg`,
@@ -89,7 +81,6 @@ export default function AdminScreen() {
           base64: asset.base64 ?? ""
         }))
       });
-      const extraction = await runExtraction.mutateAsync({ importId: upload.id });
       setDrafts(extraction.questions.map((question) => ({ ...question, explanation: question.explanation ?? "" })));
     } catch {
       // Mutation errors are rendered from tRPC state below.
@@ -100,7 +91,19 @@ export default function AdminScreen() {
     setDrafts((current) => current.map((question, questionIndex) => questionIndex === index ? { ...question, ...patch } : question));
   }
 
+  function isDraftComplete(question: DraftQuestion) {
+    return Boolean(
+      question.questionText.trim()
+      && question.optionA.trim()
+      && question.optionB.trim()
+      && question.optionC.trim()
+      && question.optionD.trim()
+      && question.answerMarked
+    );
+  }
+
   async function saveDrafts(showLoading = true) {
+    if (!questionSetId) return;
     if (showLoading) {
       setActionState({
         title: "Saving draft",
@@ -108,10 +111,14 @@ export default function AdminScreen() {
       });
     }
     try {
-      const saved = [];
-      for (const draft of drafts) {
-        saved.push(await updateQuestion.mutateAsync({ ...draft, explanation: draft.explanation ?? undefined }));
-      }
+      const result = await saveDraftSet.mutateAsync({
+        questionSetId,
+        examName,
+        year: Number(year),
+        setCode,
+        questions: drafts.map((draft) => ({ ...draft, explanation: draft.explanation ?? "" }))
+      });
+      const saved = result.questions;
       setDrafts(saved.map((question) => ({ ...question, explanation: question.explanation ?? "" })));
       scrollRef.current?.scrollTo({ y: 0, animated: true });
     } finally {
@@ -121,12 +128,7 @@ export default function AdminScreen() {
     }
   }
 
-  const canPublish = Boolean(questionSetId) && drafts.length > 0 && drafts.every((question) => question.questionText.trim()
-    && question.optionA.trim()
-    && question.optionB.trim()
-    && question.optionC.trim()
-    && question.optionD.trim()
-    && question.answerMarked);
+  const canPublish = Boolean(questionSetId) && drafts.length > 0 && drafts.every(isDraftComplete);
 
   async function publishDraft() {
     if (!questionSetId || !canPublish) return;
@@ -163,8 +165,8 @@ export default function AdminScreen() {
         </View>
         <AppButton title="Create paper set" onPress={createQuestionSet} />
         {questionSetId ? <Text style={[styles.ready, { color: colors.success }]}>Paper set ready for upload</Text> : null}
-        {createExam.error || createSet.error ? (
-          <Text style={[styles.subtitle, { color: colors.danger }]}>{createExam.error?.message ?? createSet.error?.message}</Text>
+        {createDraftSet.error ? (
+          <Text style={[styles.subtitle, { color: colors.danger }]}>{createDraftSet.error.message}</Text>
         ) : null}
         </View>
 
@@ -172,8 +174,8 @@ export default function AdminScreen() {
         <Text style={[styles.panelTitle, { color: colors.text }]}>Scans</Text>
         <Text style={[styles.subtitle, { color: colors.mutedText }]}>Upload clear images. Gemma will detect the paper language automatically and extract MCQs from the pages.</Text>
         <AppButton title="Upload images and extract questions" onPress={pickAndScan} disabled={!questionSetId || Boolean(loadingState)} />
-        {uploadImages.error || runExtraction.error ? (
-          <Text style={[styles.subtitle, { color: colors.danger }]}>{uploadImages.error?.message ?? runExtraction.error?.message}</Text>
+        {extractQuestions.error ? (
+          <Text style={[styles.subtitle, { color: colors.danger }]}>{extractQuestions.error.message}</Text>
         ) : null}
         </View>
 
@@ -211,9 +213,9 @@ export default function AdminScreen() {
         {drafts.length ? (
           <View style={[styles.panel, { backgroundColor: colors.surface, borderColor: colors.border }]}>
             <Text style={[styles.subtitle, { color: canPublish ? colors.success : colors.danger }]}>
-              {canPublish ? "Ready to publish" : "Mark the correct answer for every question before publishing."}
+              {canPublish ? "Ready to save and publish" : "Every question needs text, four options, and a marked answer before saving."}
             </Text>
-            <AppButton title="Save reviewed questions" onPress={() => void saveDrafts()} />
+            <AppButton title="Save reviewed questions" onPress={() => void saveDrafts()} disabled={!canPublish} />
             <AppButton title="Publish question set" variant="secondary" onPress={publishDraft} disabled={!canPublish} />
             {publishSet.error ? <Text style={[styles.subtitle, { color: colors.danger }]}>{publishSet.error.message}</Text> : null}
           </View>

@@ -1,16 +1,48 @@
-// const DEFAULT_QUESTION_EXTRACTION_MODEL = "gemma-4-26b-a4b-it";
-const DEFAULT_QUESTION_EXTRACTION_MODEL = "gemini-flash-lite-latest";
+export const supportedModelProviders = ["google", "groq"] as const;
+export type ModelProvider = typeof supportedModelProviders[number];
 
-export function resolveQuestionExtractionModel(model = process.env.QUESTION_EXTRACTION_MODEL) {
+const DEFAULT_MODEL_PROVIDER: ModelProvider = "groq";
+const DEFAULT_GOOGLE_MODEL = "gemini-flash-lite-latest";
+const DEFAULT_GROQ_MODEL = "meta-llama/llama-4-scout-17b-16e-instruct";
+
+export function resolveModelProvider(provider = process.env.MODEL_PROVIDER): ModelProvider {
+  const trimmedProvider = provider?.trim().toLowerCase();
+
+  if (trimmedProvider === "groq" || trimmedProvider === "google") {
+    return trimmedProvider;
+  }
+
+  return DEFAULT_MODEL_PROVIDER;
+}
+
+export function defaultModelNameForProvider(provider: ModelProvider) {
+  return provider === "groq" ? DEFAULT_GROQ_MODEL : DEFAULT_GOOGLE_MODEL;
+}
+
+export function resolveQuestionExtractionModel(
+  provider = resolveModelProvider(),
+  model = process.env.MODEL_NAME ?? process.env.QUESTION_EXTRACTION_MODEL
+) {
   const trimmedModel = model?.trim();
-  console.log("model", model, "\n\ntrimmedModel", trimmedModel);
 
   if (!trimmedModel) {
-    return DEFAULT_QUESTION_EXTRACTION_MODEL;
+    return defaultModelNameForProvider(provider);
   }
 
   return trimmedModel;
 }
+
+export function resolveApiKeySource(provider: ModelProvider) {
+  if (provider === "groq") {
+    return process.env.GROQ_API_KEY ? "GROQ_API_KEY" : "missing";
+  }
+
+  if (process.env.GOOGLE_API_KEY) return "GOOGLE_API_KEY";
+  if (process.env.GEMINI_API_KEY) return "GEMINI_API_KEY";
+  return "missing";
+}
+
+const questionExtractionProvider = resolveModelProvider();
 
 export const config = {
   apiHost: process.env.API_HOST ?? "0.0.0.0",
@@ -21,8 +53,9 @@ export const config = {
   brevoApiKey: process.env.BREVO_API_KEY ?? "",
   brevoFromEmail: process.env.BREVO_FROM_EMAIL ?? "no-reply@example.com",
   brevoFromName: process.env.BREVO_FROM_NAME ?? "PYQ App",
+  questionExtractionProvider,
   googleApiKey: process.env.GOOGLE_API_KEY || process.env.GEMINI_API_KEY || "",
-  googleApiKeySource: process.env.GOOGLE_API_KEY ? "GOOGLE_API_KEY" : process.env.GEMINI_API_KEY ? "GEMINI_API_KEY" : "missing",
-  questionExtractionModel: resolveQuestionExtractionModel(),
-  uploadDir: process.env.UPLOAD_DIR ?? "uploads"
+  groqApiKey: process.env.GROQ_API_KEY ?? "",
+  questionExtractionApiKeySource: resolveApiKeySource(questionExtractionProvider),
+  questionExtractionModel: resolveQuestionExtractionModel(questionExtractionProvider)
 };

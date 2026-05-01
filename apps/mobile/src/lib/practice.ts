@@ -62,3 +62,11 @@ export async function savePracticeResult(result: PracticeAttemptResult) {
   results[result.questionSetId] = result;
   await SecureStore.setItemAsync(RESULTS_STORAGE_KEY, JSON.stringify(results));
 }
+
+export async function clearStoredPracticeResult(questionSetId: string) {
+  const results = await getStoredPracticeResults();
+  if (!(questionSetId in results)) return;
+
+  delete results[questionSetId];
+  await SecureStore.setItemAsync(RESULTS_STORAGE_KEY, JSON.stringify(results));
+}

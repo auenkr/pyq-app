@@ -8,6 +8,7 @@ import { LogoButton } from "../src/components/LogoButton";
 import { Screen } from "../src/components/Screen";
 import { TextField } from "../src/components/TextField";
 import { authClient } from "../src/lib/auth";
+import { getAuthErrorMessage } from "../src/lib/auth-errors";
 import { useAppTheme } from "../src/theme/colors";
 
 export default function LoginScreen() {
@@ -22,10 +23,10 @@ export default function LoginScreen() {
   });
 
   useEffect(() => {
-    if (me.data) {
+    if (sessionData && me.data) {
       router.replace(me.data.role === "admin" ? "/admin" : "/practice");
     }
-  }, [me.data]);
+  }, [me.data, sessionData]);
 
   useEffect(() => {
     if (me.error) {
@@ -53,7 +54,7 @@ export default function LoginScreen() {
     });
 
     if (result.error) {
-      setErrorMessage(result.error.message ?? "Unable to sign in");
+      setErrorMessage(getAuthErrorMessage("signIn", result.error));
       return;
     }
 
@@ -73,6 +74,7 @@ export default function LoginScreen() {
           <TextField label="Password" placeholder="Password" value={password} onChangeText={setPassword} secureTextEntry returnKeyType="done" />
           {errorMessage ? <Text style={[styles.error, { color: colors.danger }]}>{errorMessage}</Text> : null}
           <AppButton title="Sign in" onPress={() => void handleSignIn()} />
+          <AppButton title="Forgot password" variant="secondary" onPress={() => router.push("/profile/forgot-password")} />
           <AppButton title="Create account" variant="ghost" onPress={() => router.push("/auth/signup")} />
         </ScrollView>
       </KeyboardAvoidingView>

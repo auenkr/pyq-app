@@ -33,6 +33,6 @@ const styles = StyleSheet.create({
   },
   content: {
     gap: 16,
-    padding: 24
+    padding: 16
   }
 });

@@ -1,18 +1,10 @@
-import { readFile } from "node:fs/promises";
-import { extname } from "node:path";
 import { chat } from "@tanstack/ai";
 import { createGeminiChat } from "@tanstack/ai-gemini";
+import { createGroqText } from "@tanstack/ai-groq";
 import type { ReviewedQuestion } from "@pyq/shared";
 import { config } from "../config";
 import { extractedQuestionsSchema, type ExtractedQuestions } from "./extractionSchema";
 import type { OcrInput, OcrService } from "./OcrService";
-
-const mimeTypes: Record<string, string> = {
-  ".jpg": "image/jpeg",
-  ".jpeg": "image/jpeg",
-  ".png": "image/png",
-  ".webp": "image/webp"
-};
 
 export function buildQuestionExtractionSystemPrompts() {
   return [
@@ -26,45 +18,75 @@ export function buildQuestionExtractionSystemPrompts() {
   ];
 }
 
+function nowMs() {
+  return performance.now();
+}
+
+function durationMs(startedAt: number) {
+  return Math.round(nowMs() - startedAt);
+}
+
+function bytesFromBase64(value: string) {
+  const padding = value.endsWith("==") ? 2 : value.endsWith("=") ? 1 : 0;
+  return Math.max(0, Math.floor((value.length * 3) / 4) - padding);
+}
+
 export class GemmaQuestionExtractionService implements OcrService {
   async extractQuestions(input: OcrInput): Promise<ReviewedQuestion[]> {
-    if (!config.googleApiKey) {
-      throw new Error("GOOGLE_API_KEY or GEMINI_API_KEY is required for question extraction");
-    }
+    const startedAt = nowMs();
+    const promptText = "Extract all MCQ questions from these images in reading order. Include question text and four options for each question.";
+    const imagesSummary = input.images.map((image, index) => ({
+      index,
+      contentType: image.contentType,
+      base64Chars: image.base64.length,
+      approxBytes: bytesFromBase64(image.base64)
+    }));
+    const totalImageBytes = imagesSummary.reduce((sum, image) => sum + image.approxBytes, 0);
 
-    const imageParts = await Promise.all(input.imagePaths.map(async (path) => ({
-      type: "image" as const,
-      source: {
-        type: "data" as const,
-        value: Buffer.from(await readFile(path)).toString("base64"),
-        mimeType: mimeTypes[extname(path).toLowerCase()] ?? "image/jpeg"
+    console.info("[ocr.extract] request", {
+      provider: config.questionExtractionProvider,
+      questionSetId: input.questionSetId,
+      model: config.questionExtractionModel,
+      imageCount: input.images.length,
+      totalImageBytes,
+      images: imagesSummary
+    });
+
+    const messages = [
+      {
+        role: "user" as const,
+        content: [
+          { type: "text" as const, content: promptText },
+          ...input.images.map((image) => ({
+            type: "image" as const,
+            source: {
+              type: "data" as const,
+              value: image.base64,
+              mimeType: image.contentType
+            }
+          }))
+        ]
       }
-    })));
+    ];
 
-    const adapter = createGeminiChat(config.questionExtractionModel as never, config.googleApiKey) as never;
-    const result = await chat({
-      adapter,
-      outputSchema: extractedQuestionsSchema,
-      temperature: 0,
-      modelOptions: {
-        responseMimeType: "application/json"
-      } as never,
-      systemPrompts: buildQuestionExtractionSystemPrompts(),
-      messages: [
-        {
-          role: "user",
-          content: [
-            {
-              type: "text",
-              content: "Extract all MCQ questions from these images in reading order. Include question text and four options for each question."
-            },
-            ...imageParts
-          ]
-        }
-      ] as never
-    }) as ExtractedQuestions;
+    const extracted = (config.questionExtractionProvider === "groq"
+      ? await chat({
+        adapter: this.createGroqAdapter(),
+        systemPrompts: buildQuestionExtractionSystemPrompts(),
+        messages: messages as never,
+        outputSchema: extractedQuestionsSchema,
+        temperature: 0
+      })
+      : await chat({
+        adapter: this.createGoogleAdapter(),
+        systemPrompts: buildQuestionExtractionSystemPrompts(),
+        messages: messages as never,
+        outputSchema: extractedQuestionsSchema,
+        temperature: 0
+      })) as ExtractedQuestions;
 
-    return result.questions.map((question, index: number) => ({
+    const mappedStartedAt = nowMs();
+    const questions = extracted.questions.map((question, index) => ({
       questionSetId: input.questionSetId,
       questionText: question.questionText,
       optionA: question.optionA,
@@ -75,5 +97,32 @@ export class GemmaQuestionExtractionService implements OcrService {
       explanation: question.explanation,
       order: index
     }));
+
+    console.info("[ocr.extract] response", {
+      provider: config.questionExtractionProvider,
+      questionSetId: input.questionSetId,
+      model: config.questionExtractionModel,
+      questionCount: questions.length,
+      mapDurationMs: durationMs(mappedStartedAt),
+      totalDurationMs: durationMs(startedAt)
+    });
+
+    return questions;
+  }
+
+  private createGroqAdapter() {
+    if (!config.groqApiKey) {
+      throw new Error("GROQ_API_KEY is required when MODEL_PROVIDER=groq");
+    }
+
+    return createGroqText(config.questionExtractionModel as never, config.groqApiKey);
+  }
+
+  private createGoogleAdapter() {
+    if (!config.googleApiKey) {
+      throw new Error("GOOGLE_API_KEY or GEMINI_API_KEY is required when MODEL_PROVIDER=google");
+    }
+
+    return createGeminiChat(config.questionExtractionModel as never, config.googleApiKey);
   }
 }

@@ -14,4 +14,4 @@ export const extractedQuestionsSchema = z.object({
   questions: z.array(extractedQuestionSchema)
 });
 
-export type ExtractedQuestions = z.infer<typeof extractedQuestionsSchema>;
+export type ExtractedQuestions = z.output<typeof extractedQuestionsSchema>;

@@ -1,30 +1,27 @@
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
+import { useQueryClient } from "@tanstack/react-query";
 import { AppButton } from "../../src/components/AppButton";
+import { SegmentedControl } from "../../src/components/SegmentedControl";
 import { Screen } from "../../src/components/Screen";
 import { TextField } from "../../src/components/TextField";
 import { authClient } from "../../src/lib/auth";
-import { useAppTheme } from "../../src/theme/colors";
+import { type ThemePreference, useAppTheme } from "../../src/theme/colors";
 
 export default function ProfileScreen() {
   const { data: sessionData, refetch } = authClient.useSession();
-  const { colors } = useAppTheme();
+  const queryClient = useQueryClient();
+  const { colors, preference, setPreference } = useAppTheme();
   const [name, setName] = useState("");
-  const [otpEmail, setOtpEmail] = useState("");
-  const [otpCode, setOtpCode] = useState("");
-  const [newPassword, setNewPassword] = useState("");
   const [message, setMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const [sendingOtp, setSendingOtp] = useState(false);
-  const [resettingPassword, setResettingPassword] = useState(false);
   const user = sessionData?.user;
 
   useEffect(() => {
     if (user?.name) setName(user.name);
-    if (user?.email) setOtpEmail(user.email);
-  }, [user?.email, user?.name]);
+  }, [user?.name]);
 
   async function handleSaveProfile() {
     if (!name.trim()) {
@@ -52,70 +49,22 @@ export default function ProfileScreen() {
     }
   }
 
-  async function handleSendOtp() {
-    if (!otpEmail.trim()) {
-      setErrorMessage("Email is required.");
-      return;
-    }
-
-    setSendingOtp(true);
-    setMessage(null);
-    setErrorMessage(null);
-    try {
-      const result = await authClient.emailOtp.requestPasswordReset({
-        email: otpEmail.trim()
-      });
-
-      if (result.error) {
-        setErrorMessage(result.error.message ?? "Unable to send OTP.");
-        return;
-      }
-
-      setMessage("OTP sent to your email.");
-    } finally {
-      setSendingOtp(false);
-    }
-  }
-
-  async function handleResetPassword() {
-    if (!otpEmail.trim() || !otpCode.trim() || !newPassword.trim()) {
-      setErrorMessage("Email, OTP, and new password are required.");
-      return;
-    }
-
-    setResettingPassword(true);
-    setMessage(null);
-    setErrorMessage(null);
-    try {
-      const result = await authClient.emailOtp.resetPassword({
-        email: otpEmail.trim(),
-        otp: otpCode.trim(),
-        password: newPassword
-      });
-
-      if (result.error) {
-        setErrorMessage(result.error.message ?? "Unable to reset password.");
-        return;
-      }
-
-      setOtpCode("");
-      setNewPassword("");
-      setMessage("Password updated.");
-    } finally {
-      setResettingPassword(false);
-    }
-  }
-
   async function handleLogout() {
     await authClient.signOut();
+    await refetch();
+    queryClient.clear();
     router.replace("/");
+  }
+
+  async function handleThemeChange(nextPreference: ThemePreference) {
+    await setPreference(nextPreference);
   }
 
   return (
     <Screen scroll contentStyle={styles.container}>
       <View style={styles.header}>
         <Text style={[styles.title, { color: colors.text }]}>Profile</Text>
-        <Text style={[styles.subtitle, { color: colors.mutedText }]}>Manage your account, reset password with OTP, and sign out.</Text>
+        <Text style={[styles.subtitle, { color: colors.mutedText }]}>Manage your account details. Email is fixed and cannot be changed.</Text>
       </View>
 
       <View style={[styles.panel, { backgroundColor: colors.surface, borderColor: colors.border }]}>
@@ -126,19 +75,28 @@ export default function ProfileScreen() {
       </View>
 
       <View style={[styles.panel, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-        <Text style={[styles.sectionTitle, { color: colors.text }]}>Forgot password</Text>
-        <Text style={[styles.helper, { color: colors.mutedText }]}>Send an OTP to your email, then use it here to set a new password.</Text>
-        <TextField label="Email" value={otpEmail} onChangeText={setOtpEmail} autoCapitalize="none" keyboardType="email-address" />
-        <AppButton title={sendingOtp ? "Sending OTP..." : "Send OTP"} disabled={sendingOtp} onPress={() => void handleSendOtp()} />
-        <TextField label="OTP code" value={otpCode} onChangeText={setOtpCode} keyboardType="number-pad" />
-        <TextField label="New password" value={newPassword} onChangeText={setNewPassword} secureTextEntry />
-        <AppButton title={resettingPassword ? "Resetting..." : "Reset password"} disabled={resettingPassword} onPress={() => void handleResetPassword()} />
+        <Text style={[styles.sectionTitle, { color: colors.text }]}>Security</Text>
+        <Text style={[styles.helper, { color: colors.mutedText }]}>Password reset now lives on its own screen.</Text>
+        <AppButton title="Forgot password" variant="secondary" onPress={() => router.push("/profile/forgot-password")} />
+        <AppButton title="Logout" variant="secondary" onPress={() => void handleLogout()} />
+      </View>
+
+      <View style={[styles.panel, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+        <Text style={[styles.sectionTitle, { color: colors.text }]}>Appearance</Text>
+        <Text style={[styles.helper, { color: colors.mutedText }]}>Choose how the app theme should behave.</Text>
+        <SegmentedControl
+          value={preference}
+          onChange={(value) => void handleThemeChange(value)}
+          options={[
+            { label: "System", value: "system" },
+            { label: "Light", value: "light" },
+            { label: "Dark", value: "dark" }
+          ]}
+        />
       </View>
 
       {message ? <Text style={[styles.message, { color: colors.success }]}>{message}</Text> : null}
       {errorMessage ? <Text style={[styles.message, { color: colors.danger }]}>{errorMessage}</Text> : null}
-
-      <AppButton title="Logout" variant="ghost" onPress={() => void handleLogout()} />
     </Screen>
   );
 }

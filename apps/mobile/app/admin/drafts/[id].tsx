@@ -1,5 +1,5 @@
 import * as ImagePicker from "expo-image-picker";
-import { useLocalSearchParams, router } from "expo-router";
+import { Stack, useLocalSearchParams, router } from "expo-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { trpc } from "@pyq/api-client";
@@ -39,10 +39,8 @@ export default function EditDraftQuestionPaperScreen() {
   const [actionState, setActionState] = useState<{ title: string; message: string } | null>(null);
   const scrollRef = useRef<ScrollView | null>(null);
   const paper = trpc.admin.getDraftQuestionPaper.useQuery({ questionSetId }, { enabled: Boolean(questionSetId) });
-  const uploadImages = trpc.admin.uploadQuestionImages.useMutation();
-  const runExtraction = trpc.admin.runOcrImport.useMutation();
-  const updateMetadata = trpc.admin.updateQuestionSetMetadata.useMutation();
-  const updateQuestion = trpc.admin.updateReviewedQuestion.useMutation();
+  const extractQuestions = trpc.admin.extractQuestionsFromImages.useMutation();
+  const saveDraftSet = trpc.admin.saveDraftQuestionSet.useMutation();
   const deleteQuestion = trpc.admin.deleteQuestion.useMutation();
   const deleteDraft = trpc.admin.deleteDraftQuestionSet.useMutation({
     onSuccess: () => router.replace("/admin/drafts")
@@ -50,17 +48,12 @@ export default function EditDraftQuestionPaperScreen() {
   const publishSet = trpc.admin.publishQuestionSet.useMutation({
     onSuccess: () => router.replace("/admin/drafts")
   });
-  const loadingState = actionState ?? (runExtraction.isPending
+  const loadingState = actionState ?? (extractQuestions.isPending
     ? {
         title: "Generating questions",
         message: "Scanning the new pages and merging the extracted MCQs into this draft."
       }
-    : uploadImages.isPending
-      ? {
-          title: "Uploading scans",
-          message: "Sending your selected images to the API before extraction starts."
-        }
-      : null);
+    : null);
 
   useEffect(() => {
     if (!paper.data) return;
@@ -88,16 +81,22 @@ export default function EditDraftQuestionPaperScreen() {
     return duplicates;
   }, [drafts]);
 
-  const canPublish = drafts.length > 0 && drafts.every((question) => question.questionText.trim()
-    && question.optionA.trim()
-    && question.optionB.trim()
-    && question.optionC.trim()
-    && question.optionD.trim()
-    && question.answerMarked);
-
   function updateDraft(index: number, patch: Partial<DraftQuestion>) {
     setDrafts((current) => current.map((question, questionIndex) => questionIndex === index ? { ...question, ...patch } : question));
   }
+
+  function isDraftComplete(question: DraftQuestion) {
+    return Boolean(
+      question.questionText.trim()
+      && question.optionA.trim()
+      && question.optionB.trim()
+      && question.optionC.trim()
+      && question.optionD.trim()
+      && question.answerMarked
+    );
+  }
+
+  const canPublish = drafts.length > 0 && drafts.every(isDraftComplete);
 
   async function saveDrafts(showLoading = true) {
     if (showLoading) {
@@ -107,20 +106,17 @@ export default function EditDraftQuestionPaperScreen() {
       });
     }
     try {
-      await updateMetadata.mutateAsync({
+      const result = await saveDraftSet.mutateAsync({
         questionSetId,
         examName,
         year: Number(year),
-        setCode
-      });
-
-      const saved = [];
-      for (const draft of drafts) {
-        saved.push(await updateQuestion.mutateAsync({
+        setCode,
+        questions: drafts.map((draft) => ({
           ...draft,
-          explanation: draft.explanation ?? undefined
-        }));
-      }
+          explanation: draft.explanation ?? ""
+        }))
+      });
+      const saved = result.questions;
       setDrafts(saved.map((question) => ({ ...question, explanation: question.explanation ?? "" })));
       scrollRef.current?.scrollTo({ y: 0, animated: true });
       await utils.admin.getDraftQuestionPaper.invalidate({ questionSetId });
@@ -159,7 +155,7 @@ export default function EditDraftQuestionPaperScreen() {
     if (result.canceled) return;
 
     try {
-      const upload = await uploadImages.mutateAsync({
+      const extraction = await extractQuestions.mutateAsync({
         questionSetId,
         images: result.assets.map((asset, index) => ({
           filename: asset.fileName ?? `scan-${index}.jpg`,
@@ -167,9 +163,10 @@ export default function EditDraftQuestionPaperScreen() {
           base64: asset.base64 ?? ""
         }))
       });
-      await runExtraction.mutateAsync({ importId: upload.id });
-      const refreshed = await utils.admin.getDraftQuestionPaper.fetch({ questionSetId });
-      setDrafts(refreshed.questions.map((question) => ({ ...question, explanation: question.explanation ?? "" })));
+      setDrafts((current) => [
+        ...current,
+        ...extraction.questions.map((question) => ({ ...question, explanation: question.explanation ?? "" }))
+      ]);
       await utils.admin.listDraftQuestionPapers.invalidate();
     } catch {
       // Mutation errors are rendered from tRPC state below.
@@ -206,13 +203,47 @@ export default function EditDraftQuestionPaperScreen() {
   return (
     <View style={styles.root}>
       <Screen scroll scrollRef={scrollRef} contentStyle={styles.container}>
+        <Stack.Screen
+          options={{
+            headerRight: () => (
+              <Pressable
+                accessibilityRole="button"
+                disabled={!canPublish || Boolean(loadingState)}
+                hitSlop={10}
+                onPress={() => void publish()}
+                style={({ pressed }) => ({
+                  opacity: !canPublish || loadingState ? 0.45 : pressed ? 0.72 : 1
+                })}
+              >
+                <Text style={[styles.headerAction, { color: colors.primary }]}>Publish</Text>
+              </Pressable>
+            )
+          }}
+        />
         <View style={styles.header}>
         <Text style={[styles.title, { color: colors.text }]}>{paper.data?.paper.examName ?? "Draft paper"}</Text>
         <Text style={[styles.subtitle, { color: colors.mutedText }]}>Edit paper details, review questions, and publish when ready.</Text>
         </View>
 
         <View style={[styles.panel, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-        <Text style={[styles.panelTitle, { color: colors.text }]}>Paper details</Text>
+        <View style={styles.panelHeader}>
+          <Text style={[styles.panelTitle, { color: colors.text }]}>Paper details</Text>
+          <Pressable
+            accessibilityRole="button"
+            disabled={Boolean(loadingState)}
+            onPress={() => void deleteDraftPaper()}
+            style={({ pressed }) => [
+              styles.iconAction,
+              {
+                borderColor: colors.danger,
+                opacity: loadingState ? 0.45 : pressed ? 0.72 : 1
+              }
+            ]}
+          >
+            <Text style={styles.iconActionEmoji}>🗑</Text>
+            <Text style={[styles.iconActionText, { color: colors.danger }]}>Delete</Text>
+          </Pressable>
+        </View>
         <TextField label="Paper name" value={examName} onChangeText={setExamName} />
         <View style={styles.twoColumns}>
           <View style={styles.flex}>
@@ -222,15 +253,15 @@ export default function EditDraftQuestionPaperScreen() {
             <TextField label="Set" value={setCode} onChangeText={setSetCode} />
           </View>
         </View>
-        {updateMetadata.error ? <Text style={[styles.warning, { color: colors.danger }]}>{updateMetadata.error.message}</Text> : null}
+        {saveDraftSet.error ? <Text style={[styles.warning, { color: colors.danger }]}>{saveDraftSet.error.message}</Text> : null}
         </View>
 
         <View style={[styles.panel, { backgroundColor: colors.surface, borderColor: colors.border }]}>
         <Text style={[styles.panelTitle, { color: colors.text }]}>Add more scanned pages</Text>
         <AppButton title="Scan or upload more images" onPress={scanMore} disabled={Boolean(loadingState)} />
         <Text style={[styles.subtitle, { color: colors.mutedText }]}>You can upload one page at a time or select multiple pages together. Language detection now runs automatically from the scanned images.</Text>
-        {uploadImages.error || runExtraction.error ? (
-          <Text style={[styles.warning, { color: colors.danger }]}>{uploadImages.error?.message ?? runExtraction.error?.message}</Text>
+        {extractQuestions.error ? (
+          <Text style={[styles.warning, { color: colors.danger }]}>{extractQuestions.error.message}</Text>
         ) : null}
         </View>
 
@@ -243,7 +274,7 @@ export default function EditDraftQuestionPaperScreen() {
                 <AppButton title="Delete" variant="ghost" onPress={() => removeQuestion(draft, index)} />
               </View>
               {duplicate ? <Text style={[styles.warning, { color: colors.danger }]}>Possible duplicate question. Review it or delete it.</Text> : null}
-              {!draft.answerMarked ? <Text style={[styles.warning, { color: colors.danger }]}>Mark the correct answer before publishing.</Text> : null}
+              {!draft.answerMarked ? <Text style={[styles.warning, { color: colors.danger }]}>Mark the correct answer before saving.</Text> : null}
               <TextField label="Question" multiline value={draft.questionText} onChangeText={(questionText) => updateDraft(index, { questionText })} />
               <TextField label="Option A" value={draft.optionA} onChangeText={(optionA) => updateDraft(index, { optionA })} />
               <TextField label="Option B" value={draft.optionB} onChangeText={(optionB) => updateDraft(index, { optionB })} />
@@ -275,17 +306,10 @@ export default function EditDraftQuestionPaperScreen() {
 
         <View style={[styles.panel, { backgroundColor: colors.surface, borderColor: colors.border }]}>
           <Text style={[styles.subtitle, { color: canPublish ? colors.success : colors.danger }]}>
-            {canPublish ? "Ready to publish" : "All questions need text, four options, and a marked answer before publishing."}
+            {canPublish ? "Ready to save and publish" : "All questions need text, four options, and a marked answer before saving."}
           </Text>
-          <AppButton title="Save draft" onPress={() => void saveDrafts()} disabled={!drafts.length} />
-          <AppButton title="Publish" variant="secondary" onPress={publish} disabled={!canPublish} />
+          <AppButton title="Save draft" onPress={() => void saveDrafts()} disabled={!canPublish} />
           {publishSet.error ? <Text style={[styles.warning, { color: colors.danger }]}>{publishSet.error.message}</Text> : null}
-        </View>
-
-        <View style={[styles.panel, { backgroundColor: colors.surface, borderColor: colors.danger }]}>
-          <Text style={[styles.panelTitle, { color: colors.text }]}>Delete draft</Text>
-          <Text style={[styles.subtitle, { color: colors.mutedText }]}>Delete this draft paper and all extracted questions if you no longer need it.</Text>
-          <AppButton title="Delete draft paper" variant="ghost" onPress={deleteDraftPaper} />
           {deleteDraft.error ? <Text style={[styles.warning, { color: colors.danger }]}>{deleteDraft.error.message}</Text> : null}
         </View>
       </Screen>
@@ -299,10 +323,23 @@ const styles = StyleSheet.create({
   container: { gap: 16, paddingBottom: 36 },
   header: { gap: 6 },
   title: { fontSize: 28, fontWeight: "800" },
+  headerAction: { fontSize: 15, fontWeight: "800" },
   subtitle: { fontSize: 15, lineHeight: 22 },
   panel: { borderRadius: 8, borderWidth: 1, gap: 12, padding: 16 },
+  panelHeader: { alignItems: "center", flexDirection: "row", justifyContent: "space-between", gap: 12 },
   panelTitle: { fontSize: 18, fontWeight: "800" },
   questionHeader: { alignItems: "center", flexDirection: "row", gap: 12, justifyContent: "space-between" },
+  iconAction: {
+    alignItems: "center",
+    borderRadius: 8,
+    borderWidth: 1,
+    flexDirection: "row",
+    gap: 6,
+    minHeight: 36,
+    paddingHorizontal: 10
+  },
+  iconActionEmoji: { fontSize: 14 },
+  iconActionText: { fontSize: 14, fontWeight: "700" },
   twoColumns: { flexDirection: "row", gap: 12 },
   flex: { flex: 1 },
   label: { fontSize: 13, fontWeight: "700" },

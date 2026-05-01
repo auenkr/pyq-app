@@ -1,30 +1,54 @@
 import { router } from "expo-router";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { trpc } from "@pyq/api-client";
 import { AppButton } from "../../src/components/AppButton";
 import { LoadingOverlay } from "../../src/components/LoadingOverlay";
 import { Screen } from "../../src/components/Screen";
+import { authClient } from "../../src/lib/auth";
+import { clearStoredPracticeResult } from "../../src/lib/practice";
 import { TextField } from "../../src/components/TextField";
 import { useAppTheme } from "../../src/theme/colors";
 
 export default function PracticeScreen() {
-  const exams = trpc.practice.listExams.useQuery();
+  const { data: sessionData } = authClient.useSession();
+  const exams = trpc.practice.listExams.useQuery(undefined, {
+    enabled: Boolean(sessionData),
+    retry: false
+  });
   const utils = trpc.useUtils();
   const [searchTerm, setSearchTerm] = useState("");
   const [examId, setExamId] = useState<string | null>(null);
-  const years = trpc.practice.listYears.useQuery({ examId: examId ?? "" }, { enabled: Boolean(examId) });
+  const years = trpc.practice.listYears.useQuery({ examId: examId ?? "" }, { enabled: Boolean(sessionData && examId), retry: false });
   const [year, setYear] = useState<number | null>(null);
-  const sets = trpc.practice.listSets.useQuery({ examId: examId ?? "", year: year ?? 0 }, { enabled: Boolean(examId && year) });
+  const sets = trpc.practice.listSets.useQuery({ examId: examId ?? "", year: year ?? 0 }, { enabled: Boolean(sessionData && examId && year), retry: false });
   const [questionSetId, setQuestionSetId] = useState<string | null>(null);
   const [loadingSetId, setLoadingSetId] = useState<string | null>(null);
   const { colors } = useAppTheme();
+
+  useEffect(() => {
+    if (!sessionData) {
+      router.replace("/");
+    }
+  }, [sessionData]);
 
   const filteredExams = useMemo(() => {
     const query = searchTerm.trim().toLowerCase();
     if (!query) return exams.data ?? [];
     return (exams.data ?? []).filter((exam) => exam.name.toLowerCase().includes(query));
   }, [exams.data, searchTerm]);
+
+  useEffect(() => {
+    if (exams.error?.data?.httpStatus === 401) {
+      router.replace("/");
+    }
+  }, [exams.error]);
+
+  useEffect(() => {
+    if (years.error?.data?.httpStatus === 401 || sets.error?.data?.httpStatus === 401) {
+      router.replace("/");
+    }
+  }, [sets.error, years.error]);
 
   const selectedExam = useMemo(
     () => exams.data?.find((exam) => exam.id === examId) ?? null,
@@ -41,6 +65,7 @@ export default function PracticeScreen() {
 
     setLoadingSetId(selectedSet.id);
     try {
+      await clearStoredPracticeResult(selectedSet.id);
       await utils.practice.getPracticeQuestions.fetch({ questionSetId: selectedSet.id });
       router.push({
         pathname: "/practice/test",
@@ -61,7 +86,6 @@ export default function PracticeScreen() {
       <View style={styles.header}>
         <Text style={[styles.title, { color: colors.text }]}>Practice PYQs</Text>
         <Text style={[styles.subtitle, { color: colors.mutedText }]}>Choose a paper set and answer one question at a time.</Text>
-        <AppButton title="Profile" variant="secondary" onPress={() => router.push("/profile")} />
       </View>
       <View style={[styles.panel, { backgroundColor: colors.surface, borderColor: colors.border }]}>
         <TextField

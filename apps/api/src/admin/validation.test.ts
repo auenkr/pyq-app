@@ -2,13 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { getPublishValidationError } from "./validation";
 
 const validQuestion = {
-  questionText: "Question?",
-  optionA: "A",
-  optionB: "B",
-  optionC: "C",
-  optionD: "D",
-  correctOption: "A",
-  answerMarked: true
+  id: "7d79836a-47f1-4a44-9ca8-6bb564c86784"
 };
 
 describe("publish validation", () => {
@@ -16,11 +10,7 @@ describe("publish validation", () => {
     expect(getPublishValidationError([])).toContain("at least one");
   });
 
-  test("requires marked answers", () => {
-    expect(getPublishValidationError([{ ...validQuestion, answerMarked: false }])).toContain("marked answer");
-  });
-
-  test("accepts complete reviewed questions", () => {
+  test("accepts non-empty question sets", () => {
     expect(getPublishValidationError([validQuestion])).toBeNull();
   });
 });

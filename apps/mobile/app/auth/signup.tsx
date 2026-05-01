@@ -6,6 +6,7 @@ import { AppButton } from "../../src/components/AppButton";
 import { Screen } from "../../src/components/Screen";
 import { TextField } from "../../src/components/TextField";
 import { authClient } from "../../src/lib/auth";
+import { getAuthErrorMessage } from "../../src/lib/auth-errors";
 import { useAppTheme } from "../../src/theme/colors";
 
 export default function SignupScreen() {
@@ -36,11 +37,14 @@ export default function SignupScreen() {
     });
 
     if (result.error) {
-      setErrorMessage(result.error.message ?? "Unable to create account");
+      setErrorMessage(getAuthErrorMessage("signUp", result.error));
       return;
     }
 
-    router.replace("/");
+    router.replace({
+      pathname: "/auth/verify-email",
+      params: { email: parsed.data.email }
+    });
   }
 
   return (
@@ -52,6 +56,7 @@ export default function SignupScreen() {
       <TextField label="Confirm password" placeholder="Confirm password" value={confirmPassword} onChangeText={setConfirmPassword} secureTextEntry />
       {errorMessage ? <Text style={[styles.error, { color: colors.danger }]}>{errorMessage}</Text> : null}
       <AppButton title="Create account" onPress={() => void handleSignUp()} />
+      <AppButton title="Back to sign in" variant="secondary" onPress={() => router.replace("/")} />
     </Screen>
   );
 }

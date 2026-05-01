@@ -33,6 +33,12 @@ export const createQuestionSetInputSchema = z.object({
   setCode: z.string().min(1).max(40)
 });
 
+export const createDraftQuestionSetInputSchema = z.object({
+  examName: z.string().min(2).max(120),
+  year: z.number().int().min(1900).max(2200),
+  setCode: z.string().min(1).max(40)
+});
+
 export const uploadQuestionImagesInputSchema = z.object({
   questionSetId: z.string().uuid(),
   images: z.array(
@@ -47,13 +53,13 @@ export const uploadQuestionImagesInputSchema = z.object({
 export const reviewedQuestionSchema = z.object({
   id: z.string().uuid().optional(),
   questionSetId: z.string().uuid(),
-  questionText: z.string().min(1),
-  optionA: z.string().min(1),
-  optionB: z.string().min(1),
-  optionC: z.string().min(1),
-  optionD: z.string().min(1),
+  questionText: z.string().trim().min(1),
+  optionA: z.string().trim().min(1),
+  optionB: z.string().trim().min(1),
+  optionC: z.string().trim().min(1),
+  optionD: z.string().trim().min(1),
   correctOption: optionKeySchema,
-  explanation: z.string().optional(),
+  explanation: z.string().trim().optional(),
   order: z.number().int().min(0)
 });
 
@@ -64,13 +70,8 @@ export const updateQuestionSetMetadataInputSchema = z.object({
   setCode: z.string().min(1).max(40)
 });
 
-export const submitAnswerInputSchema = z.object({
-  questionId: z.string().uuid(),
-  selectedOption: optionKeySchema
-});
-
-export const skipQuestionInputSchema = z.object({
-  questionId: z.string().uuid()
+export const saveDraftQuestionSetInputSchema = updateQuestionSetMetadataInputSchema.extend({
+  questions: z.array(reviewedQuestionSchema).min(1)
 });
 
 export type SignupInput = z.infer<typeof signupInputSchema>;

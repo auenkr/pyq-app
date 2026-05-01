@@ -1,5 +1,6 @@
 import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
 import { auth } from "./auth/auth";
+import { normalizeAuthHandlerError } from "./auth/error";
 import { config } from "./config";
 import { appRouter } from "./router";
 import { createContext } from "./trpc/context";
@@ -37,17 +38,29 @@ Bun.serve({
       if (url.pathname === "/health/config") {
         const response = Response.json({
           ok: true,
+          questionExtractionProvider: config.questionExtractionProvider,
           questionExtractionModel: config.questionExtractionModel,
-          rawQuestionExtractionModel: process.env.QUESTION_EXTRACTION_MODEL ?? null,
-          googleApiKeySource: config.googleApiKeySource,
-          hasGoogleApiKey: Boolean(config.googleApiKey)
+          rawModelProvider: process.env.MODEL_PROVIDER ?? null,
+          rawModelName: process.env.MODEL_NAME ?? process.env.QUESTION_EXTRACTION_MODEL ?? null,
+          questionExtractionApiKeySource: config.questionExtractionApiKeySource,
+          hasQuestionExtractionApiKey: config.questionExtractionProvider === "groq"
+            ? Boolean(config.groqApiKey)
+            : Boolean(config.googleApiKey)
         });
         logRequestComplete(req, response.status, startedAt);
         return response;
       }
 
       if (url.pathname.startsWith("/auth")) {
-        const response = await auth.handler(req);
+        let response: Response;
+
+        try {
+          response = await auth.handler(req);
+        } catch (error) {
+          const normalizedResponse = normalizeAuthHandlerError(req, error);
+          if (!normalizedResponse) throw error;
+          response = normalizedResponse;
+        }
 
         for (const [key, value] of Object.entries(corsHeaders)) {
           response.headers.set(key, value);

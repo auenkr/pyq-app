@@ -36,6 +36,20 @@
       "when": 1777519800000,
       "tag": "0004_drop_username",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1777606453766,
+      "tag": "0005_remove_unused_schema",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1777609155178,
+      "tag": "0006_drop_transient_tables",
+      "breakpoints": true
     }
   ]
 }
