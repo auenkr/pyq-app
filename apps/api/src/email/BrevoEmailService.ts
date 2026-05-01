@@ -4,8 +4,7 @@ import type { EmailService, SendEmailInput } from "./EmailService";
 export class BrevoEmailService implements EmailService {
   async send(input: SendEmailInput): Promise<void> {
     if (!config.brevoApiKey) {
-      console.info("[email:brevo:dry-run]", input);
-      return;
+      throw new Error("BREVO_API_KEY is required to send email");
     }
 
     const response = await fetch("https://api.brevo.com/v3/smtp/email", {

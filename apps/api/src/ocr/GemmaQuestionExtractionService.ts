@@ -120,7 +120,7 @@ export class GemmaQuestionExtractionService implements OcrService {
 
   private createGoogleAdapter() {
     if (!config.googleApiKey) {
-      throw new Error("GOOGLE_API_KEY or GEMINI_API_KEY is required when MODEL_PROVIDER=google");
+      throw new Error("GOOGLE_API_KEY is required when MODEL_PROVIDER=google");
     }
 
     return createGeminiChat(config.questionExtractionModel as never, config.googleApiKey);

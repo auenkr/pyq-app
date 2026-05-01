@@ -2,12 +2,8 @@ import { and, asc, count, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { exams, questions, questionSets } from "@pyq/db";
 import {
-  createExamInputSchema,
   createDraftQuestionSetInputSchema,
-  createQuestionSetInputSchema,
-  reviewedQuestionSchema,
   saveDraftQuestionSetInputSchema,
-  updateQuestionSetMetadataInputSchema,
   uploadQuestionImagesInputSchema
 } from "@pyq/shared";
 import { TRPCError } from "@trpc/server";
@@ -121,26 +117,6 @@ export function createAdminRouter(ocrService: OcrService) {
 
       return { paper, questions: publishedQuestions };
     }),
-
-    createExam: adminProcedure.input(createExamInputSchema).mutation(async ({ ctx, input }) => {
-      const [existing] = await ctx.db.select().from(exams).where(eq(exams.name, input.name)).limit(1);
-      if (existing) {
-        return existing;
-      }
-
-      const [exam] = await ctx.db.insert(exams).values({ name: input.name }).returning();
-      return exam;
-    }),
-
-    createQuestionSet: adminProcedure.input(createQuestionSetInputSchema).mutation(async ({ ctx, input }) => {
-      const [set] = await ctx.db.insert(questionSets).values({
-        examId: input.examId,
-        year: input.year,
-        setCode: input.setCode
-      }).returning();
-      return set;
-    }),
-
     createDraftQuestionSet: adminProcedure.input(createDraftQuestionSetInputSchema).mutation(async ({ ctx, input }) => {
       const examId = await resolveExamId(ctx, input.examName);
 
@@ -155,40 +131,6 @@ export function createAdminRouter(ocrService: OcrService) {
           setCode: input.setCode
         }).returning();
         return set;
-      } catch (error) {
-        if (error instanceof Error && error.message.includes("question_sets_exam_year_set_unique")) {
-          throw new TRPCError({
-            code: "CONFLICT",
-            message: "A paper with the same name, year, and set already exists"
-          });
-        }
-        throw error;
-      }
-    }),
-
-    updateQuestionSetMetadata: adminProcedure.input(updateQuestionSetMetadataInputSchema).mutation(async ({ ctx, input }) => {
-      const [draft] = await ctx.db.select().from(questionSets)
-        .where(and(eq(questionSets.id, input.questionSetId), eq(questionSets.status, "draft")))
-        .limit(1);
-
-      if (!draft) {
-        throw new TRPCError({ code: "NOT_FOUND", message: "Draft question paper not found" });
-      }
-
-      const examId = await resolveExamId(ctx, input.examName);
-
-      if (!examId) {
-        throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Unable to resolve paper name" });
-      }
-
-      try {
-        const [updated] = await ctx.db.update(questionSets).set({
-          examId,
-          year: input.year,
-          setCode: input.setCode,
-          updatedAt: new Date()
-        }).where(eq(questionSets.id, input.questionSetId)).returning();
-        return updated;
       } catch (error) {
         if (error instanceof Error && error.message.includes("question_sets_exam_year_set_unique")) {
           throw new TRPCError({
@@ -362,27 +304,6 @@ export function createAdminRouter(ocrService: OcrService) {
       });
 
       return { questions: inserted };
-    }),
-
-    updateReviewedQuestion: adminProcedure.input(reviewedQuestionSchema).mutation(async ({ ctx, input }) => {
-      if (!input.id) {
-        const [created] = await ctx.db.insert(questions).values({ ...input, answerMarked: true }).returning();
-        return created;
-      }
-
-      const [updated] = await ctx.db.update(questions).set({
-        questionText: input.questionText,
-        optionA: input.optionA,
-        optionB: input.optionB,
-        optionC: input.optionC,
-        optionD: input.optionD,
-        correctOption: input.correctOption,
-        answerMarked: true,
-        explanation: input.explanation,
-        order: input.order,
-        updatedAt: new Date()
-      }).where(eq(questions.id, input.id)).returning();
-      return updated;
     }),
 
     deleteQuestion: adminProcedure.input(z.object({ questionId: z.string().uuid() })).mutation(async ({ ctx, input }) => {

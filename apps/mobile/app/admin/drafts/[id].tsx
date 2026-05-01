@@ -7,32 +7,20 @@ import { AppButton } from "../../../src/components/AppButton";
 import { LoadingOverlay } from "../../../src/components/LoadingOverlay";
 import { Screen } from "../../../src/components/Screen";
 import { TextField } from "../../../src/components/TextField";
+import {
+  canPublishDraft,
+  findDuplicateQuestionIds,
+  normalizeDraftQuestions,
+  type EditableDraftQuestion
+} from "../../../src/lib/admin-flow";
 import { useAppTheme } from "../../../src/theme/colors";
-
-type DraftQuestion = {
-  id?: string;
-  questionSetId: string;
-  questionText: string;
-  optionA: string;
-  optionB: string;
-  optionC: string;
-  optionD: string;
-  correctOption: "A" | "B" | "C" | "D";
-  answerMarked?: boolean;
-  explanation?: string | null;
-  order: number;
-};
-
-function normalizeQuestion(text: string) {
-  return text.trim().toLowerCase().replace(/\s+/g, " ");
-}
 
 export default function EditDraftQuestionPaperScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const questionSetId = String(id);
   const { colors } = useAppTheme();
   const utils = trpc.useUtils();
-  const [drafts, setDrafts] = useState<DraftQuestion[]>([]);
+  const [drafts, setDrafts] = useState<EditableDraftQuestion[]>([]);
   const [examName, setExamName] = useState("");
   const [year, setYear] = useState("");
   const [setCode, setSetCode] = useState("");
@@ -60,43 +48,15 @@ export default function EditDraftQuestionPaperScreen() {
     setExamName(paper.data.paper.examName);
     setYear(String(paper.data.paper.year));
     setSetCode(paper.data.paper.setCode);
-    setDrafts(paper.data.questions.map((question) => ({
-      ...question,
-      explanation: question.explanation ?? ""
-    })));
+    setDrafts(normalizeDraftQuestions(paper.data.questions));
   }, [paper.data]);
 
-  const duplicateIds = useMemo(() => {
-    const seen = new Map<string, string>();
-    const duplicates = new Set<string>();
-    for (const question of drafts) {
-      const key = normalizeQuestion(question.questionText);
-      if (!key) continue;
-      if (seen.has(key) && question.id) {
-        duplicates.add(question.id);
-      } else if (question.id) {
-        seen.set(key, question.id);
-      }
-    }
-    return duplicates;
-  }, [drafts]);
+  const duplicateIds = useMemo(() => findDuplicateQuestionIds(drafts), [drafts]);
 
-  function updateDraft(index: number, patch: Partial<DraftQuestion>) {
+  function updateDraft(index: number, patch: Partial<EditableDraftQuestion>) {
     setDrafts((current) => current.map((question, questionIndex) => questionIndex === index ? { ...question, ...patch } : question));
   }
-
-  function isDraftComplete(question: DraftQuestion) {
-    return Boolean(
-      question.questionText.trim()
-      && question.optionA.trim()
-      && question.optionB.trim()
-      && question.optionC.trim()
-      && question.optionD.trim()
-      && question.answerMarked
-    );
-  }
-
-  const canPublish = drafts.length > 0 && drafts.every(isDraftComplete);
+  const canPublish = canPublishDraft(questionSetId, drafts);
 
   async function saveDrafts(showLoading = true) {
     if (showLoading) {
@@ -111,13 +71,10 @@ export default function EditDraftQuestionPaperScreen() {
         examName,
         year: Number(year),
         setCode,
-        questions: drafts.map((draft) => ({
-          ...draft,
-          explanation: draft.explanation ?? ""
-        }))
+        questions: normalizeDraftQuestions(drafts)
       });
       const saved = result.questions;
-      setDrafts(saved.map((question) => ({ ...question, explanation: question.explanation ?? "" })));
+      setDrafts(normalizeDraftQuestions(saved));
       scrollRef.current?.scrollTo({ y: 0, animated: true });
       await utils.admin.getDraftQuestionPaper.invalidate({ questionSetId });
       await utils.admin.listDraftQuestionPapers.invalidate();
@@ -129,7 +86,7 @@ export default function EditDraftQuestionPaperScreen() {
     }
   }
 
-  async function removeQuestion(question: DraftQuestion, index: number) {
+  async function removeQuestion(question: EditableDraftQuestion, index: number) {
     setActionState({
       title: "Deleting question",
       message: "Removing this question from the draft paper."
@@ -165,7 +122,7 @@ export default function EditDraftQuestionPaperScreen() {
       });
       setDrafts((current) => [
         ...current,
-        ...extraction.questions.map((question) => ({ ...question, explanation: question.explanation ?? "" }))
+        ...normalizeDraftQuestions(extraction.questions)
       ]);
       await utils.admin.listDraftQuestionPapers.invalidate();
     } catch {
@@ -222,7 +179,7 @@ export default function EditDraftQuestionPaperScreen() {
         />
         <View style={styles.header}>
         <Text style={[styles.title, { color: colors.text }]}>{paper.data?.paper.examName ?? "Draft paper"}</Text>
-        <Text style={[styles.subtitle, { color: colors.mutedText }]}>Edit paper details, review questions, and publish when ready.</Text>
+        <Text style={[styles.subtitle, { color: colors.mutedText }]}>Edit details, review questions, and publish when ready.</Text>
         </View>
 
         <View style={[styles.panel, { backgroundColor: colors.surface, borderColor: colors.border }]}>
@@ -259,7 +216,7 @@ export default function EditDraftQuestionPaperScreen() {
         <View style={[styles.panel, { backgroundColor: colors.surface, borderColor: colors.border }]}>
         <Text style={[styles.panelTitle, { color: colors.text }]}>Add more scanned pages</Text>
         <AppButton title="Scan or upload more images" onPress={scanMore} disabled={Boolean(loadingState)} />
-        <Text style={[styles.subtitle, { color: colors.mutedText }]}>You can upload one page at a time or select multiple pages together. Language detection now runs automatically from the scanned images.</Text>
+        <Text style={[styles.subtitle, { color: colors.mutedText }]}>Upload one page or multiple pages together.</Text>
         {extractQuestions.error ? (
           <Text style={[styles.warning, { color: colors.danger }]}>{extractQuestions.error.message}</Text>
         ) : null}

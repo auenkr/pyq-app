@@ -34,7 +34,7 @@ export default function PublishedQuestionPapersScreen() {
       <Screen scroll contentStyle={styles.container}>
         <View style={styles.header}>
           <Text style={[styles.title, { color: colors.text }]}>Published question papers</Text>
-          <Text style={[styles.subtitle, { color: colors.mutedText }]}>Review published papers and move any paper back to drafts when it needs edits.</Text>
+          <Text style={[styles.subtitle, { color: colors.mutedText }]}>Review published papers and reopen any set for edits.</Text>
         </View>
 
         {published.data?.length ? published.data.map((paper) => (
@@ -48,7 +48,6 @@ export default function PublishedQuestionPapersScreen() {
                 <Text style={[styles.badgeText, { color: colors.text }]}>{Number(paper.questionCount)} Qs</Text>
               </View>
             </View>
-            <Text style={[styles.meta, { color: colors.mutedText }]}>Status: {paper.status}</Text>
             <AppButton title="View questions" variant="secondary" onPress={() => router.push(`/admin/published/${paper.id}`)} />
             <AppButton title="Move to drafts" onPress={() => handleMoveToDraft(paper.id)} />
           </View>

@@ -7,6 +7,7 @@ import { SegmentedControl } from "../../src/components/SegmentedControl";
 import { Screen } from "../../src/components/Screen";
 import { TextField } from "../../src/components/TextField";
 import { authClient } from "../../src/lib/auth";
+import { validateProfileName } from "../../src/lib/auth-flow";
 import { type ThemePreference, useAppTheme } from "../../src/theme/colors";
 
 export default function ProfileScreen() {
@@ -24,8 +25,9 @@ export default function ProfileScreen() {
   }, [user?.name]);
 
   async function handleSaveProfile() {
-    if (!name.trim()) {
-      setErrorMessage("Name is required.");
+    const validationError = validateProfileName(name);
+    if (validationError) {
+      setErrorMessage(validationError);
       return;
     }
 
@@ -64,7 +66,7 @@ export default function ProfileScreen() {
     <Screen scroll contentStyle={styles.container}>
       <View style={styles.header}>
         <Text style={[styles.title, { color: colors.text }]}>Profile</Text>
-        <Text style={[styles.subtitle, { color: colors.mutedText }]}>Manage your account details. Email is fixed and cannot be changed.</Text>
+        <Text style={[styles.subtitle, { color: colors.mutedText }]}>Manage your account details.</Text>
       </View>
 
       <View style={[styles.panel, { backgroundColor: colors.surface, borderColor: colors.border }]}>
@@ -76,7 +78,6 @@ export default function ProfileScreen() {
 
       <View style={[styles.panel, { backgroundColor: colors.surface, borderColor: colors.border }]}>
         <Text style={[styles.sectionTitle, { color: colors.text }]}>Security</Text>
-        <Text style={[styles.helper, { color: colors.mutedText }]}>Password reset now lives on its own screen.</Text>
         <AppButton title="Forgot password" variant="secondary" onPress={() => router.push("/profile/forgot-password")} />
         <AppButton title="Logout" variant="secondary" onPress={() => void handleLogout()} />
       </View>

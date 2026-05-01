@@ -1,0 +1,20 @@
+appId: host.exp.exponent
+---
+- launchApp:
+    appId: host.exp.exponent
+    stopApp: false
+- openLink:
+    link: ${EXPO_URL}
+- runFlow:
+    when:
+      visible: "Open"
+    commands:
+      - tapOn: "Open"
+- runFlow:
+    when:
+      visible: "Open in Expo Go"
+    commands:
+      - tapOn: "Open in Expo Go"
+- extendedWaitUntil:
+    visible: "Sign in"
+    timeout: 30000

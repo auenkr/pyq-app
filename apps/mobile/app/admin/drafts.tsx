@@ -13,7 +13,7 @@ export default function DraftQuestionPapersScreen() {
     <Screen scroll contentStyle={styles.container}>
       <View style={styles.header}>
         <Text style={[styles.title, { color: colors.text }]}>Draft question papers</Text>
-        <Text style={[styles.subtitle, { color: colors.mutedText }]}>Review draft papers before publishing them for clients.</Text>
+        <Text style={[styles.subtitle, { color: colors.mutedText }]}>Review drafts before publishing.</Text>
         <AppButton title="View published papers" variant="secondary" onPress={() => router.push("/admin/published")} />
       </View>
 
@@ -28,7 +28,6 @@ export default function DraftQuestionPapersScreen() {
               <Text style={[styles.badgeText, { color: colors.text }]}>{Number(draft.questionCount)} Qs</Text>
             </View>
           </View>
-          <Text style={[styles.meta, { color: colors.mutedText }]}>Status: {draft.status}</Text>
           <AppButton title="Edit draft" onPress={() => router.push(`/admin/drafts/${draft.id}`)} />
         </View>
       )) : (

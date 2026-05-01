@@ -1,0 +1,15 @@
+appId: host.exp.exponent
+env:
+  EXPO_URL: ${EXPO_URL}
+---
+- runFlow: _open-expo-app.yaml
+- tapOn: "Email"
+- eraseText
+- inputText: "student1@example.com"
+- tapOn: "Password"
+- eraseText
+- inputText: "password123"
+- hideKeyboard
+- tapOn: "Sign in"
+- assertVisible: "Practice PYQs"
+- assertVisible: "Start test"

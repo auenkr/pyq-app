@@ -9,7 +9,7 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",
-    "test": "bun test src/**/*.test.ts"
+    "test": "bun test --preload ./test/setup.ts src/**/*.test.ts"
   },
   "dependencies": {
     "@better-auth/expo": "^1.6.9",

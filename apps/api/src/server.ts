@@ -41,7 +41,7 @@ Bun.serve({
           questionExtractionProvider: config.questionExtractionProvider,
           questionExtractionModel: config.questionExtractionModel,
           rawModelProvider: process.env.MODEL_PROVIDER ?? null,
-          rawModelName: process.env.MODEL_NAME ?? process.env.QUESTION_EXTRACTION_MODEL ?? null,
+          rawModelName: process.env.QUESTION_EXTRACTION_MODEL ?? null,
           questionExtractionApiKeySource: config.questionExtractionApiKeySource,
           hasQuestionExtractionApiKey: config.questionExtractionProvider === "groq"
             ? Boolean(config.groqApiKey)

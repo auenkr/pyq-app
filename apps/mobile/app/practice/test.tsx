@@ -15,6 +15,7 @@ import {
   nextQuestionIndex,
   savePracticeResult
 } from "../../src/lib/practice";
+import { createPracticeResultRoute, summarizePracticeAnswers } from "../../src/lib/practice-flow";
 import { useAppTheme } from "../../src/theme/colors";
 
 type AttemptAnswers = Record<string, PracticeAttemptAnswer>;
@@ -60,18 +61,7 @@ export default function PracticeTestScreen() {
 
   const current = questions.data?.[index];
   const currentAnswer = current ? answers[current.id] : undefined;
-  const answeredCount = useMemo(
-    () => Object.values(answers).filter((answer) => !answer.skipped).length,
-    [answers]
-  );
-  const skippedCount = useMemo(
-    () => Object.values(answers).filter((answer) => answer.skipped).length,
-    [answers]
-  );
-  const correctCount = useMemo(
-    () => Object.values(answers).filter((answer) => answer.correct).length,
-    [answers]
-  );
+  const { answeredCount, skippedCount, correctCount } = useMemo(() => summarizePracticeAnswers(answers), [answers]);
   const progress = useMemo(() => {
     const total = questions.data?.length ?? 0;
     return total ? `${index + 1} / ${total}` : "";
@@ -147,15 +137,7 @@ export default function PracticeTestScreen() {
       answers
     });
 
-    router.replace({
-      pathname: "/practice/result",
-      params: {
-        questionSetId,
-        examName,
-        year: String(year),
-        setCode
-      }
-    });
+    router.replace(createPracticeResultRoute(questionSetId, examName, year, setCode));
   }
 
   if (!questionSetId) {

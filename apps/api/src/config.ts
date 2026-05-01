@@ -21,7 +21,7 @@ export function defaultModelNameForProvider(provider: ModelProvider) {
 
 export function resolveQuestionExtractionModel(
   provider = resolveModelProvider(),
-  model = process.env.MODEL_NAME ?? process.env.QUESTION_EXTRACTION_MODEL
+  model = process.env.QUESTION_EXTRACTION_MODEL
 ) {
   const trimmedModel = model?.trim();
 
@@ -38,8 +38,19 @@ export function resolveApiKeySource(provider: ModelProvider) {
   }
 
   if (process.env.GOOGLE_API_KEY) return "GOOGLE_API_KEY";
-  if (process.env.GEMINI_API_KEY) return "GEMINI_API_KEY";
   return "missing";
+}
+
+function resolveTruestedOrigin(origins: string): string[] {
+  if (origins.length === 0) {
+    return [
+      "exp://**",
+      "pyq://**",
+      "http://localhost:*",
+      "http://127.0.0.1:*"
+    ]
+  }
+  return origins.split(",");
 }
 
 const questionExtractionProvider = resolveModelProvider();
@@ -49,13 +60,13 @@ export const config = {
   apiPort: Number(process.env.API_PORT ?? 4000),
   jwtSecret: process.env.JWT_SECRET ?? "dev-secret",
   betterAuthUrl: process.env.BETTER_AUTH_URL ?? `http://localhost:${process.env.API_PORT ?? 4000}/auth`,
-  emailProvider: process.env.EMAIL_PROVIDER ?? "brevo",
   brevoApiKey: process.env.BREVO_API_KEY ?? "",
   brevoFromEmail: process.env.BREVO_FROM_EMAIL ?? "no-reply@example.com",
   brevoFromName: process.env.BREVO_FROM_NAME ?? "PYQ App",
   questionExtractionProvider,
-  googleApiKey: process.env.GOOGLE_API_KEY || process.env.GEMINI_API_KEY || "",
+  googleApiKey: process.env.GOOGLE_API_KEY ?? "",
   groqApiKey: process.env.GROQ_API_KEY ?? "",
   questionExtractionApiKeySource: resolveApiKeySource(questionExtractionProvider),
-  questionExtractionModel: resolveQuestionExtractionModel(questionExtractionProvider)
+  questionExtractionModel: resolveQuestionExtractionModel(questionExtractionProvider),
+  truestedOrigins: resolveTruestedOrigin(process.env.TRUESTED_ORIGINS ?? ""),
 };

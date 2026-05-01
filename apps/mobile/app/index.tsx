@@ -2,19 +2,20 @@ import { router } from "expo-router";
 import { useEffect, useState } from "react";
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from "react-native";
 import { trpc } from "@pyq/api-client";
-import { loginInputSchema } from "@pyq/shared";
 import { AppButton } from "../src/components/AppButton";
 import { LogoButton } from "../src/components/LogoButton";
 import { Screen } from "../src/components/Screen";
 import { TextField } from "../src/components/TextField";
 import { authClient } from "../src/lib/auth";
 import { getAuthErrorMessage } from "../src/lib/auth-errors";
+import { getPostSignInRoute, validateLoginForm } from "../src/lib/auth-flow";
 import { useAppTheme } from "../src/theme/colors";
 
 export default function LoginScreen() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [signingIn, setSigningIn] = useState(false);
   const { data: sessionData, refetch: refetchSession } = authClient.useSession();
   const { colors } = useAppTheme();
   const me = trpc.auth.me.useQuery(undefined, {
@@ -24,7 +25,7 @@ export default function LoginScreen() {
 
   useEffect(() => {
     if (sessionData && me.data) {
-      router.replace(me.data.role === "admin" ? "/admin" : "/practice");
+      router.replace(getPostSignInRoute(me.data.role));
     }
   }, [me.data, sessionData]);
 
@@ -37,28 +38,31 @@ export default function LoginScreen() {
   }, [me.error, refetchSession]);
 
   async function handleSignIn() {
+    if (signingIn) return;
+
     setErrorMessage(null);
-    const parsed = loginInputSchema.safeParse({
-      email,
-      password
-    });
-
-    if (!parsed.success) {
-      setErrorMessage(parsed.error.issues[0]?.message ?? "Please enter a valid email and password");
+    const validationError = validateLoginForm(email, password);
+    if (validationError) {
+      setErrorMessage(validationError);
       return;
     }
 
-    const result = await authClient.signIn.email({
-      email: parsed.data.email,
-      password: parsed.data.password
-    });
+    setSigningIn(true);
+    try {
+      const result = await authClient.signIn.email({
+        email,
+        password
+      });
 
-    if (result.error) {
-      setErrorMessage(getAuthErrorMessage("signIn", result.error));
-      return;
+      if (result.error) {
+        setErrorMessage(getAuthErrorMessage("signIn", result.error));
+        return;
+      }
+
+      await refetchSession();
+    } finally {
+      setSigningIn(false);
     }
-
-    await refetchSession();
   }
 
   return (
@@ -68,14 +72,14 @@ export default function LoginScreen() {
           <LogoButton />
           <View style={styles.header}>
             <Text style={[styles.title, { color: colors.text }]}>Sign in</Text>
-            <Text style={[styles.subtitle, { color: colors.mutedText }]}>Continue your exam practice.</Text>
+            <Text style={[styles.subtitle, { color: colors.mutedText }]}>Continue to your papers.</Text>
           </View>
           <TextField label="Email" placeholder="Email" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" returnKeyType="next" />
           <TextField label="Password" placeholder="Password" value={password} onChangeText={setPassword} secureTextEntry returnKeyType="done" />
           {errorMessage ? <Text style={[styles.error, { color: colors.danger }]}>{errorMessage}</Text> : null}
-          <AppButton title="Sign in" onPress={() => void handleSignIn()} />
-          <AppButton title="Forgot password" variant="secondary" onPress={() => router.push("/profile/forgot-password")} />
-          <AppButton title="Create account" variant="ghost" onPress={() => router.push("/auth/signup")} />
+          <AppButton title={signingIn ? "Signing in..." : "Sign in"} disabled={signingIn} onPress={() => void handleSignIn()} />
+          <AppButton title="Forgot password" variant="secondary" disabled={signingIn} onPress={() => router.push("/profile/forgot-password")} />
+          <AppButton title="Create account" variant="ghost" disabled={signingIn} onPress={() => router.push("/auth/signup")} />
         </ScrollView>
       </KeyboardAvoidingView>
     </Screen>

@@ -30,11 +30,9 @@ describe("resolveApiKeySource", () => {
   test("uses provider-specific key source", () => {
     const originalGroq = process.env.GROQ_API_KEY;
     const originalGoogle = process.env.GOOGLE_API_KEY;
-    const originalGemini = process.env.GEMINI_API_KEY;
 
     process.env.GROQ_API_KEY = "groq-key";
     process.env.GOOGLE_API_KEY = "";
-    process.env.GEMINI_API_KEY = "";
     expect(resolveApiKeySource("groq")).toBe("GROQ_API_KEY");
 
     process.env.GROQ_API_KEY = "";
@@ -42,11 +40,9 @@ describe("resolveApiKeySource", () => {
     expect(resolveApiKeySource("google")).toBe("GOOGLE_API_KEY");
 
     process.env.GOOGLE_API_KEY = "";
-    process.env.GEMINI_API_KEY = "gemini-key";
-    expect(resolveApiKeySource("google")).toBe("GEMINI_API_KEY");
+    expect(resolveApiKeySource("google")).toBe("missing");
 
     process.env.GROQ_API_KEY = originalGroq;
     process.env.GOOGLE_API_KEY = originalGoogle;
-    process.env.GEMINI_API_KEY = originalGemini;
   });
 });

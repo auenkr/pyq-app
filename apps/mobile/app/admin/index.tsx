@@ -17,7 +17,7 @@ export default function AdminHomeScreen() {
     <Screen contentStyle={styles.container}>
       <View style={styles.header}>
         <Text style={[styles.title, { color: colors.text }]}>Admin workspace</Text>
-        <Text style={[styles.subtitle, { color: colors.mutedText }]}>Import scanned papers, review extracted MCQs, and publish sets for practice.</Text>
+        <Text style={[styles.subtitle, { color: colors.mutedText }]}>Import papers, review MCQs, and publish sets.</Text>
       </View>
 
       <View style={[styles.stats, { backgroundColor: colors.surface, borderColor: colors.border }]}>
@@ -39,7 +39,7 @@ export default function AdminHomeScreen() {
 
       <View style={[styles.panel, { backgroundColor: colors.surface, borderColor: colors.border }]}>
         <Text style={[styles.panelTitle, { color: colors.text }]}>Question papers</Text>
-        <Text style={[styles.subtitle, { color: colors.mutedText }]}>Create a new paper from scanned images, continue reviewing drafts, or move published papers back into drafts.</Text>
+        <Text style={[styles.subtitle, { color: colors.mutedText }]}>Create a paper, continue a draft, or reopen a published set for edits.</Text>
         <AppButton title="Import scanned paper" onPress={() => router.push("/admin/import")} />
         <AppButton title="Draft question papers" variant="secondary" onPress={() => router.push("/admin/drafts")} />
         <AppButton title="Published question papers" variant="secondary" onPress={() => router.push("/admin/published")} />

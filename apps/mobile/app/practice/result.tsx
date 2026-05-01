@@ -6,6 +6,7 @@ import { AppButton } from "../../src/components/AppButton";
 import { LoadingOverlay } from "../../src/components/LoadingOverlay";
 import { Screen } from "../../src/components/Screen";
 import { clearStoredPracticeResult, type PracticeAttemptResult, getStoredPracticeResult } from "../../src/lib/practice";
+import { createPracticeResultMetrics, createPracticeTestRoute } from "../../src/lib/practice-flow";
 import { useAppTheme } from "../../src/theme/colors";
 
 export default function PracticeResultScreen() {
@@ -47,13 +48,7 @@ export default function PracticeResultScreen() {
   }, [questionSetId]);
 
   const totalQuestions = questions.data?.length ?? result?.totalQuestions ?? 0;
-  const answeredCount = result?.answeredCount ?? 0;
-  const skippedCount = result?.skippedCount ?? 0;
-  const correctCount = result?.correctCount ?? 0;
-  const wrongCount = Math.max(answeredCount - correctCount, 0);
-  const unansweredCount = Math.max(totalQuestions - answeredCount - skippedCount, 0);
-  const accuracy = answeredCount ? Math.round((correctCount / answeredCount) * 100) : 0;
-  const completion = totalQuestions ? Math.round(((answeredCount + skippedCount) / totalQuestions) * 100) : 0;
+  const { answeredCount, skippedCount, correctCount, wrongCount, unansweredCount, accuracy, completion } = createPracticeResultMetrics(result, totalQuestions);
 
   const feedback = useMemo(() => {
     if (accuracy >= 80) return "Strong performance. You’re retaining this paper well.";
@@ -115,15 +110,7 @@ export default function PracticeResultScreen() {
           title="Retake paper"
           onPress={() => {
             void clearStoredPracticeResult(questionSetId).then(() => {
-              router.replace({
-                pathname: "/practice/test",
-                params: {
-                  questionSetId,
-                  examName,
-                  year: String(year),
-                  setCode
-                }
-              });
+              router.replace(createPracticeTestRoute(questionSetId, examName, year, setCode));
             });
           }}
         />

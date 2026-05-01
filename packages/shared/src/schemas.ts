@@ -23,16 +23,6 @@ export const loginInputSchema = z.object({
   password: z.string().min(1)
 });
 
-export const createExamInputSchema = z.object({
-  name: z.string().min(2).max(120)
-});
-
-export const createQuestionSetInputSchema = z.object({
-  examId: z.string().uuid(),
-  year: z.number().int().min(1900).max(2200),
-  setCode: z.string().min(1).max(40)
-});
-
 export const createDraftQuestionSetInputSchema = z.object({
   examName: z.string().min(2).max(120),
   year: z.number().int().min(1900).max(2200),
@@ -63,14 +53,11 @@ export const reviewedQuestionSchema = z.object({
   order: z.number().int().min(0)
 });
 
-export const updateQuestionSetMetadataInputSchema = z.object({
+export const saveDraftQuestionSetInputSchema = z.object({
   questionSetId: z.string().uuid(),
   examName: z.string().min(2).max(120),
   year: z.number().int().min(1900).max(2200),
-  setCode: z.string().min(1).max(40)
-});
-
-export const saveDraftQuestionSetInputSchema = updateQuestionSetMetadataInputSchema.extend({
+  setCode: z.string().min(1).max(40),
   questions: z.array(reviewedQuestionSchema).min(1)
 });
 

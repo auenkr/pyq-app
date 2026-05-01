@@ -6,28 +6,15 @@ import { AppButton } from "../../src/components/AppButton";
 import { LoadingOverlay } from "../../src/components/LoadingOverlay";
 import { Screen } from "../../src/components/Screen";
 import { TextField } from "../../src/components/TextField";
+import { canPublishDraft, isDraftComplete, normalizeDraftQuestions, type EditableDraftQuestion } from "../../src/lib/admin-flow";
 import { useAppTheme } from "../../src/theme/colors";
-
-type DraftQuestion = {
-  id?: string;
-  questionSetId: string;
-  questionText: string;
-  optionA: string;
-  optionB: string;
-  optionC: string;
-  optionD: string;
-  correctOption: "A" | "B" | "C" | "D";
-  answerMarked?: boolean;
-  explanation?: string | null;
-  order: number;
-};
 
 export default function AdminScreen() {
   const [examName, setExamName] = useState("");
   const [year, setYear] = useState(String(new Date().getFullYear()));
   const [setCode, setSetCode] = useState("A");
   const [questionSetId, setQuestionSetId] = useState<string | null>(null);
-  const [drafts, setDrafts] = useState<DraftQuestion[]>([]);
+  const [drafts, setDrafts] = useState<EditableDraftQuestion[]>([]);
   const [actionState, setActionState] = useState<{ title: string; message: string } | null>(null);
   const scrollRef = useRef<ScrollView | null>(null);
   const { colors } = useAppTheme();
@@ -81,25 +68,14 @@ export default function AdminScreen() {
           base64: asset.base64 ?? ""
         }))
       });
-      setDrafts(extraction.questions.map((question) => ({ ...question, explanation: question.explanation ?? "" })));
+      setDrafts(normalizeDraftQuestions(extraction.questions));
     } catch {
       // Mutation errors are rendered from tRPC state below.
     }
   }
 
-  function updateDraft(index: number, patch: Partial<DraftQuestion>) {
+  function updateDraft(index: number, patch: Partial<EditableDraftQuestion>) {
     setDrafts((current) => current.map((question, questionIndex) => questionIndex === index ? { ...question, ...patch } : question));
-  }
-
-  function isDraftComplete(question: DraftQuestion) {
-    return Boolean(
-      question.questionText.trim()
-      && question.optionA.trim()
-      && question.optionB.trim()
-      && question.optionC.trim()
-      && question.optionD.trim()
-      && question.answerMarked
-    );
   }
 
   async function saveDrafts(showLoading = true) {
@@ -116,10 +92,10 @@ export default function AdminScreen() {
         examName,
         year: Number(year),
         setCode,
-        questions: drafts.map((draft) => ({ ...draft, explanation: draft.explanation ?? "" }))
+        questions: normalizeDraftQuestions(drafts)
       });
       const saved = result.questions;
-      setDrafts(saved.map((question) => ({ ...question, explanation: question.explanation ?? "" })));
+      setDrafts(normalizeDraftQuestions(saved));
       scrollRef.current?.scrollTo({ y: 0, animated: true });
     } finally {
       if (showLoading) {
@@ -128,7 +104,7 @@ export default function AdminScreen() {
     }
   }
 
-  const canPublish = Boolean(questionSetId) && drafts.length > 0 && drafts.every(isDraftComplete);
+  const canPublish = canPublishDraft(questionSetId, drafts);
 
   async function publishDraft() {
     if (!questionSetId || !canPublish) return;
@@ -149,7 +125,7 @@ export default function AdminScreen() {
       <Screen scroll scrollRef={scrollRef} contentStyle={styles.container}>
         <View style={styles.header}>
         <Text style={[styles.title, { color: colors.text }]}>Question import</Text>
-        <Text style={[styles.subtitle, { color: colors.mutedText }]}>Create a paper set, upload scanned images, then review every MCQ before publishing.</Text>
+        <Text style={[styles.subtitle, { color: colors.mutedText }]}>Create a paper set, upload scans, then review before publishing.</Text>
         </View>
 
         <View style={[styles.panel, { backgroundColor: colors.surface, borderColor: colors.border }]}>
@@ -172,7 +148,7 @@ export default function AdminScreen() {
 
         <View style={[styles.panel, { backgroundColor: colors.surface, borderColor: colors.border }]}>
         <Text style={[styles.panelTitle, { color: colors.text }]}>Scans</Text>
-        <Text style={[styles.subtitle, { color: colors.mutedText }]}>Upload clear images. Gemma will detect the paper language automatically and extract MCQs from the pages.</Text>
+        <Text style={[styles.subtitle, { color: colors.mutedText }]}>Upload clear images for automatic MCQ extraction.</Text>
         <AppButton title="Upload images and extract questions" onPress={pickAndScan} disabled={!questionSetId || Boolean(loadingState)} />
         {extractQuestions.error ? (
           <Text style={[styles.subtitle, { color: colors.danger }]}>{extractQuestions.error.message}</Text>

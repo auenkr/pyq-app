@@ -1,12 +1,12 @@
 import { router } from "expo-router";
 import { useState } from "react";
 import { StyleSheet, Text } from "react-native";
-import { signupFormSchema } from "@pyq/shared";
 import { AppButton } from "../../src/components/AppButton";
 import { Screen } from "../../src/components/Screen";
 import { TextField } from "../../src/components/TextField";
 import { authClient } from "../../src/lib/auth";
 import { getAuthErrorMessage } from "../../src/lib/auth-errors";
+import { createSignupRedirect, validateSignupForm } from "../../src/lib/auth-flow";
 import { useAppTheme } from "../../src/theme/colors";
 
 export default function SignupScreen() {
@@ -18,21 +18,17 @@ export default function SignupScreen() {
 
   async function handleSignUp() {
     setErrorMessage(null);
-    const parsed = signupFormSchema.safeParse({
-      email,
-      password,
-      confirmPassword
-    });
-
-    if (!parsed.success) {
-      setErrorMessage(parsed.error.issues[0]?.message ?? "Please enter valid account details");
+    const validationError = validateSignupForm(email, password, confirmPassword);
+    if (validationError) {
+      setErrorMessage(validationError);
       return;
     }
 
-    const name = parsed.data.email.split("@")[0]?.trim() || parsed.data.email.trim();
+    const normalizedEmail = email.trim().toLowerCase();
+    const name = normalizedEmail.split("@")[0] ?? normalizedEmail;
     const result = await authClient.signUp.email({
-      email: parsed.data.email,
-      password: parsed.data.password,
+      email: normalizedEmail,
+      password,
       name
     });
 
@@ -41,16 +37,13 @@ export default function SignupScreen() {
       return;
     }
 
-    router.replace({
-      pathname: "/auth/verify-email",
-      params: { email: parsed.data.email }
-    });
+    router.replace(createSignupRedirect(normalizedEmail));
   }
 
   return (
     <Screen contentStyle={styles.container}>
       <Text style={[styles.title, { color: colors.text }]}>Create account</Text>
-      <Text style={[styles.subtitle, { color: colors.mutedText }]}>Sign up with email and password.</Text>
+      <Text style={[styles.subtitle, { color: colors.mutedText }]}>Use email and password to create your account.</Text>
       <TextField label="Email" placeholder="Email" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" />
       <TextField label="Password" placeholder="Password" value={password} onChangeText={setPassword} secureTextEntry />
       <TextField label="Confirm password" placeholder="Confirm password" value={confirmPassword} onChangeText={setConfirmPassword} secureTextEntry />

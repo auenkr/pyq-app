@@ -1,6 +1,6 @@
 # PYQ App
 
-Bun monorepo for an Expo React Native PYQ practice app with a Bun/tRPC backend, Drizzle, PostgreSQL, Better Auth email/password authentication, swappable Gemma extraction/storage services, and mobile tests.
+Bun monorepo for an Expo React Native PYQ practice app with a Bun/tRPC backend, Drizzle, PostgreSQL, Better Auth email/password authentication, OCR-based question extraction, and mobile tests.
 
 ## Setup
 
@@ -18,7 +18,13 @@ Client users can sign up from the app. Admin users are not created from the mobi
 
 Authentication runs through Better Auth on `/auth`. Existing users are migrated into Better Auth credential accounts by the `0003_better_auth.sql` migration.
 
-Question extraction uses TanStack AI with the Gemini adapter. Set `GOOGLE_API_KEY` and `QUESTION_EXTRACTION_MODEL` in `.env`; valid model ids depend on your Google API key. In this project, `gemma-4-31b-it` works, while `gemma-4-27b-it` does not and is automatically remapped.
+Question extraction uses TanStack AI with either the Google Gemini adapter or Groq, selected through `MODEL_PROVIDER`. Set:
+
+- `MODEL_PROVIDER=google` with `GOOGLE_API_KEY`
+- `MODEL_PROVIDER=groq` with `GROQ_API_KEY`
+- `QUESTION_EXTRACTION_MODEL` for the exact model id to use
+
+Email delivery uses Brevo and requires `BREVO_API_KEY`.
 
 ## Tests
 

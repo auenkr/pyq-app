@@ -7,6 +7,7 @@ import { LoadingOverlay } from "../../src/components/LoadingOverlay";
 import { Screen } from "../../src/components/Screen";
 import { authClient } from "../../src/lib/auth";
 import { clearStoredPracticeResult } from "../../src/lib/practice";
+import { canStartPractice, createPracticeTestRoute, filterExams } from "../../src/lib/practice-flow";
 import { TextField } from "../../src/components/TextField";
 import { useAppTheme } from "../../src/theme/colors";
 
@@ -33,9 +34,7 @@ export default function PracticeScreen() {
   }, [sessionData]);
 
   const filteredExams = useMemo(() => {
-    const query = searchTerm.trim().toLowerCase();
-    if (!query) return exams.data ?? [];
-    return (exams.data ?? []).filter((exam) => exam.name.toLowerCase().includes(query));
+    return filterExams(exams.data ?? [], searchTerm);
   }, [exams.data, searchTerm]);
 
   useEffect(() => {
@@ -58,7 +57,7 @@ export default function PracticeScreen() {
     () => sets.data?.find((set) => set.id === questionSetId) ?? null,
     [questionSetId, sets.data]
   );
-  const canStart = Boolean(selectedExam && year && selectedSet);
+  const canStart = canStartPractice(selectedExam, year, selectedSet);
 
   async function handleStart() {
     if (!selectedExam || !year || !selectedSet) return;
@@ -67,15 +66,7 @@ export default function PracticeScreen() {
     try {
       await clearStoredPracticeResult(selectedSet.id);
       await utils.practice.getPracticeQuestions.fetch({ questionSetId: selectedSet.id });
-      router.push({
-        pathname: "/practice/test",
-        params: {
-          questionSetId: selectedSet.id,
-          examName: selectedExam.name,
-          year: String(year),
-          setCode: selectedSet.setCode
-        }
-      });
+      router.push(createPracticeTestRoute(selectedSet.id, selectedExam.name, year, selectedSet.setCode));
     } finally {
       setLoadingSetId(null);
     }
@@ -85,7 +76,7 @@ export default function PracticeScreen() {
     <Screen scroll contentStyle={styles.container}>
       <View style={styles.header}>
         <Text style={[styles.title, { color: colors.text }]}>Practice PYQs</Text>
-        <Text style={[styles.subtitle, { color: colors.mutedText }]}>Choose a paper set and answer one question at a time.</Text>
+        <Text style={[styles.subtitle, { color: colors.mutedText }]}>Choose a paper set and start.</Text>
       </View>
       <View style={[styles.panel, { backgroundColor: colors.surface, borderColor: colors.border }]}>
         <TextField

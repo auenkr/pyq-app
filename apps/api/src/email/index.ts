@@ -3,12 +3,7 @@ import { BrevoEmailService } from "./BrevoEmailService";
 import type { EmailService } from "./EmailService";
 
 export function createEmailService(): EmailService {
-  switch (config.emailProvider) {
-    case "brevo":
-      return new BrevoEmailService();
-    default:
-      throw new Error(`Unsupported email provider: ${config.emailProvider}`);
-  }
+  return new BrevoEmailService();
 }
 
 export async function sendVerificationLinkEmail(emailService: EmailService, to: string, verificationUrl: string) {

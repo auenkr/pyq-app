@@ -11,12 +11,7 @@ const emailService = createEmailService();
 export const auth = betterAuth({
   appName: "PYQ App",
   baseURL: config.betterAuthUrl,
-  trustedOrigins: [
-    "exp://**",
-    "pyq://**",
-    "http://localhost:*",
-    "http://127.0.0.1:*"
-  ],
+  trustedOrigins: config.truestedOrigins,
   advanced: {
     database: {
       generateId: "uuid"
@@ -97,6 +92,6 @@ export const auth = betterAuth({
   },
   session: {
     expiresIn: 60 * 60 * 24 * 30,
-    disableSessionRefresh: true
+    disableSessionRefresh: false
   }
 });

@@ -5,6 +5,7 @@ import { Screen } from "../../src/components/Screen";
 import { TextField } from "../../src/components/TextField";
 import { authClient } from "../../src/lib/auth";
 import { getAuthErrorMessage } from "../../src/lib/auth-errors";
+import { validatePasswordReset, validatePasswordResetRequest } from "../../src/lib/auth-flow";
 import { useAppTheme } from "../../src/theme/colors";
 
 export default function ForgotPasswordScreen() {
@@ -26,8 +27,9 @@ export default function ForgotPasswordScreen() {
   }, [email]);
 
   async function handleSendOtp() {
-    if (!otpEmail.trim()) {
-      setErrorMessage("Email is required.");
+    const validationError = validatePasswordResetRequest(otpEmail);
+    if (validationError) {
+      setErrorMessage(validationError);
       return;
     }
 
@@ -52,13 +54,9 @@ export default function ForgotPasswordScreen() {
   }
 
   async function handleResetPassword() {
-    if (!otpEmail.trim() || !otpCode.trim() || !newPassword.trim() || !confirmPassword.trim()) {
-      setErrorMessage("Email, OTP, new password, and confirm password are required.");
-      return;
-    }
-
-    if (newPassword !== confirmPassword) {
-      setErrorMessage("New password and confirm password must match.");
+    const validationError = validatePasswordReset(otpEmail, otpCode, newPassword, confirmPassword);
+    if (validationError) {
+      setErrorMessage(validationError);
       return;
     }
 
@@ -91,7 +89,7 @@ export default function ForgotPasswordScreen() {
     <Screen scroll contentStyle={styles.container}>
       <View style={styles.header}>
         <Text style={[styles.title, { color: colors.text }]}>Forgot password</Text>
-        <Text style={[styles.subtitle, { color: colors.mutedText }]}>Send an OTP to your email, then set a new password.</Text>
+        <Text style={[styles.subtitle, { color: colors.mutedText }]}>Request an OTP, then set a new password.</Text>
       </View>
 
       <View style={[styles.panel, { backgroundColor: colors.surface, borderColor: colors.border }]}>
