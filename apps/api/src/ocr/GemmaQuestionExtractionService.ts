@@ -1,6 +1,7 @@
 import { chat } from "@tanstack/ai";
 import { createGeminiChat } from "@tanstack/ai-gemini";
 import { createGroqText } from "@tanstack/ai-groq";
+import { GoogleGenAI } from "@google/genai";
 import type { ReviewedQuestion } from "@pyq/shared";
 import { config } from "../config";
 import { extractedQuestionsSchema, type ExtractedQuestions } from "./extractionSchema";
@@ -18,6 +19,16 @@ export function buildQuestionExtractionSystemPrompts() {
   ];
 }
 
+const QUESTION_EXTRACTION_PROMPT = "Extract all MCQ questions from these images in reading order. Include question text and four options for each question.";
+const GOOGLE_FALLBACK_JSON_INSTRUCTION = [
+  ...buildQuestionExtractionSystemPrompts(),
+  QUESTION_EXTRACTION_PROMPT,
+  "Return JSON only.",
+  "Use this exact shape:",
+  "{\"questions\":[{\"questionText\":\"...\",\"optionA\":\"...\",\"optionB\":\"...\",\"optionC\":\"...\",\"optionD\":\"...\",\"correctOption\":\"A\"}]}",
+  "If no MCQ questions are visible, return {\"questions\":[]}."
+].join("\n");
+
 function nowMs() {
   return performance.now();
 }
@@ -31,10 +42,43 @@ function bytesFromBase64(value: string) {
   return Math.max(0, Math.floor((value.length * 3) / 4) - padding);
 }
 
+function buildImageMessages(images: OcrInput["images"]) {
+  return images.map((image) => ({
+    type: "image" as const,
+    source: {
+      type: "data" as const,
+      value: image.base64,
+      mimeType: image.contentType
+    }
+  }));
+}
+
+function extractJsonObjectFromText(rawText: string) {
+  const trimmed = rawText.trim();
+
+  if (trimmed.startsWith("```")) {
+    const withoutFence = trimmed.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
+    return withoutFence.trim();
+  }
+
+  const firstBrace = trimmed.indexOf("{");
+  const lastBrace = trimmed.lastIndexOf("}");
+
+  if (firstBrace >= 0 && lastBrace > firstBrace) {
+    return trimmed.slice(firstBrace, lastBrace + 1);
+  }
+
+  return trimmed;
+}
+
+export function parseExtractedQuestionsFromText(rawText: string): ExtractedQuestions {
+  const jsonText = extractJsonObjectFromText(rawText);
+  return extractedQuestionsSchema.parse(JSON.parse(jsonText));
+}
+
 export class GemmaQuestionExtractionService implements OcrService {
   async extractQuestions(input: OcrInput): Promise<ReviewedQuestion[]> {
     const startedAt = nowMs();
-    const promptText = "Extract all MCQ questions from these images in reading order. Include question text and four options for each question.";
     const imagesSummary = input.images.map((image, index) => ({
       index,
       contentType: image.contentType,
@@ -56,34 +100,15 @@ export class GemmaQuestionExtractionService implements OcrService {
       {
         role: "user" as const,
         content: [
-          { type: "text" as const, content: promptText },
-          ...input.images.map((image) => ({
-            type: "image" as const,
-            source: {
-              type: "data" as const,
-              value: image.base64,
-              mimeType: image.contentType
-            }
-          }))
+          { type: "text" as const, content: QUESTION_EXTRACTION_PROMPT },
+          ...buildImageMessages(input.images)
         ]
       }
     ];
 
-    const extracted = (config.questionExtractionProvider === "groq"
-      ? await chat({
-        adapter: this.createGroqAdapter(),
-        systemPrompts: buildQuestionExtractionSystemPrompts(),
-        messages: messages as never,
-        outputSchema: extractedQuestionsSchema,
-        temperature: 0
-      })
-      : await chat({
-        adapter: this.createGoogleAdapter(),
-        systemPrompts: buildQuestionExtractionSystemPrompts(),
-        messages: messages as never,
-        outputSchema: extractedQuestionsSchema,
-        temperature: 0
-      })) as ExtractedQuestions;
+    const extracted = config.questionExtractionProvider === "groq"
+      ? await this.extractWithGroq(messages)
+      : await this.extractWithGoogle(messages, input);
 
     const mappedStartedAt = nowMs();
     const questions = extracted.questions.map((question, index) => ({
@@ -107,6 +132,112 @@ export class GemmaQuestionExtractionService implements OcrService {
     });
 
     return questions;
+  }
+
+  private async extractWithGroq(messages: Array<{ role: "user"; content: Array<{ type: "text"; content: string } | ReturnType<typeof buildImageMessages>[number]> }>) {
+    return await chat({
+      adapter: this.createGroqAdapter(),
+      systemPrompts: buildQuestionExtractionSystemPrompts(),
+      messages: messages as never,
+      outputSchema: extractedQuestionsSchema,
+      temperature: 0
+    }) as ExtractedQuestions;
+  }
+
+  private async extractWithGoogle(messages: Array<{ role: "user"; content: Array<{ type: "text"; content: string } | ReturnType<typeof buildImageMessages>[number]> }>, input: OcrInput) {
+    let primaryError: Error | null = null;
+
+    try {
+      const structured = await chat({
+        adapter: this.createGoogleAdapter(),
+        systemPrompts: buildQuestionExtractionSystemPrompts(),
+        messages: messages as never,
+        outputSchema: extractedQuestionsSchema,
+        temperature: 0
+      }) as ExtractedQuestions;
+
+      if (structured.questions.length > 0) {
+        return structured;
+      }
+
+      console.warn("[ocr.extract] google structured output returned no questions; retrying with raw JSON fallback", {
+        questionSetId: input.questionSetId,
+        model: config.questionExtractionModel,
+        imageCount: input.images.length
+      });
+    } catch (error) {
+      primaryError = error instanceof Error ? error : new Error("Google structured extraction failed");
+      console.warn("[ocr.extract] google structured output failed; retrying with raw JSON fallback", {
+        questionSetId: input.questionSetId,
+        model: config.questionExtractionModel,
+        imageCount: input.images.length,
+        error: primaryError.message
+      });
+    }
+
+    try {
+      const rawText = await this.extractWithGoogleJsonFallback(input);
+      const fallback = parseExtractedQuestionsFromText(rawText);
+
+      console.info("[ocr.extract] google fallback response", {
+        questionSetId: input.questionSetId,
+        model: config.questionExtractionModel,
+        questionCount: fallback.questions.length,
+        rawChars: rawText.length,
+        preview: rawText.slice(0, 240)
+      });
+
+      return fallback;
+    } catch (fallbackError) {
+      if (primaryError) {
+        throw new Error(`${primaryError.message}; fallback failed: ${fallbackError instanceof Error ? fallbackError.message : "unknown error"}`);
+      }
+
+      throw fallbackError;
+    }
+  }
+
+  private async extractWithGoogleJsonFallback(input: OcrInput) {
+    const client = new GoogleGenAI({ apiKey: config.googleApiKey });
+    const response = await client.models.generateContent({
+      model: config.questionExtractionModel,
+      contents: [{
+        role: "user",
+        parts: [
+          { text: GOOGLE_FALLBACK_JSON_INSTRUCTION },
+          ...input.images.map((image) => ({
+            inlineData: {
+              data: image.base64,
+              mimeType: image.contentType
+            }
+          }))
+        ]
+      }],
+      config: {
+        temperature: 0,
+        responseMimeType: "text/plain"
+      }
+    });
+
+    if (typeof response.text === "string" && response.text.trim().length > 0) {
+      return response.text;
+    }
+
+    let text = "";
+
+    if (response.candidates?.[0]?.content?.parts) {
+      for (const part of response.candidates[0].content.parts) {
+        if (part.text) {
+          text += part.text;
+        }
+      }
+    }
+
+    if (!text.trim()) {
+      throw new Error("Google fallback returned an empty response");
+    }
+
+    return text;
   }
 
   private createGroqAdapter() {

@@ -4,9 +4,11 @@ import { GemmaQuestionExtractionService } from "./ocr/GemmaQuestionExtractionSer
 import { practiceRouter } from "./practice/router";
 import { router } from "./trpc/trpc";
 
+export const ocrService = new GemmaQuestionExtractionService();
+
 export const appRouter = router({
   auth: createAuthRouter(),
-  admin: createAdminRouter(new GemmaQuestionExtractionService()),
+  admin: createAdminRouter(ocrService),
   practice: practiceRouter
 });
 

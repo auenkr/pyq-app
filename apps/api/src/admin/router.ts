@@ -4,11 +4,14 @@ import { exams, questions, questionSets } from "@pyq/db";
 import {
   createDraftQuestionSetInputSchema,
   saveDraftQuestionSetInputSchema,
-  uploadQuestionImagesInputSchema
+  uploadQuestionImagesInputSchema,
+  uploadQuestionPdfInputSchema
 } from "@pyq/shared";
 import { TRPCError } from "@trpc/server";
 import type { OcrService } from "../ocr/OcrService";
+import { renderPdfToImages } from "../pdf/renderPdfToImages";
 import { adminProcedure, router } from "../trpc/trpc";
+import { extractAndInsertQuestions } from "./extraction";
 import { getPublishValidationError } from "./validation";
 
 async function resolveExamId(ctx: { db: { select: any; insert: any } }, examName: string) {
@@ -262,37 +265,49 @@ export function createAdminRouter(ocrService: OcrService) {
         imageCount: input.images.length
       });
 
-      const extractStartedAt = performance.now();
-      const extracted = await ocrService.extractQuestions({
-        questionSetId: input.questionSetId,
-        images: input.images.map((image) => ({
+      const insertStartedAt = performance.now();
+      const inserted = await extractAndInsertQuestions(
+        ctx,
+        ocrService,
+        input.questionSetId,
+        input.images.map((image) => ({
           contentType: image.contentType,
           base64: image.base64
         }))
-      });
-      const extractDurationMs = Math.round(performance.now() - extractStartedAt);
-
-      const insertStartedAt = performance.now();
-      const inserted = extracted.length
-        ? await ctx.db.insert(questions).values(extracted.map((question) => ({
-          questionSetId: question.questionSetId,
-          questionText: question.questionText,
-          optionA: question.optionA,
-          optionB: question.optionB,
-          optionC: question.optionC,
-          optionD: question.optionD,
-          correctOption: question.correctOption,
-          answerMarked: true,
-          order: question.order
-        }))).returning()
-        : [];
+      );
       const insertDurationMs = Math.round(performance.now() - insertStartedAt);
 
       console.info("[ocr.extractQuestionsFromImages] done", {
         questionSetId: input.questionSetId,
-        extractedQuestionCount: extracted.length,
         insertedQuestionCount: inserted.length,
-        extractDurationMs,
+        insertDurationMs,
+        totalDurationMs: Math.round(performance.now() - startedAt)
+      });
+
+      return { questions: inserted };
+    }),
+
+    extractQuestionsFromPdf: adminProcedure.input(uploadQuestionPdfInputSchema).mutation(async ({ ctx, input }) => {
+      const startedAt = performance.now();
+      console.info("[ocr.extractQuestionsFromPdf] start", {
+        questionSetId: input.questionSetId,
+        filename: input.filename
+      });
+
+      const renderStartedAt = performance.now();
+      const images = await renderPdfToImages(input.base64);
+      const renderDurationMs = Math.round(performance.now() - renderStartedAt);
+
+      const insertStartedAt = performance.now();
+      const inserted = await extractAndInsertQuestions(ctx, ocrService, input.questionSetId, images);
+      const insertDurationMs = Math.round(performance.now() - insertStartedAt);
+
+      console.info("[ocr.extractQuestionsFromPdf] done", {
+        questionSetId: input.questionSetId,
+        filename: input.filename,
+        renderedPageCount: images.length,
+        insertedQuestionCount: inserted.length,
+        renderDurationMs,
         insertDurationMs,
         totalDurationMs: Math.round(performance.now() - startedAt)
       });

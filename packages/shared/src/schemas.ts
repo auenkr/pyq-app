@@ -40,6 +40,18 @@ export const uploadQuestionImagesInputSchema = z.object({
   ).min(1)
 });
 
+export const uploadQuestionPdfInputSchema = z.object({
+  questionSetId: z.string().uuid(),
+  filename: z.string().min(1),
+  contentType: z.literal("application/pdf"),
+  base64: z.string().min(1)
+});
+
+export const questionExtractionStreamInputSchema = z.union([
+  uploadQuestionImagesInputSchema,
+  uploadQuestionPdfInputSchema
+]);
+
 export const reviewedQuestionSchema = z.object({
   id: z.string().uuid().optional(),
   questionSetId: z.string().uuid(),
@@ -65,8 +77,66 @@ export const saveDraftQuestionSetInputSchema = z.object({
   questions: z.array(reviewedQuestionSchema).min(1)
 });
 
+const persistedReviewedQuestionSchema = reviewedQuestionSchema.extend({
+  id: z.string().uuid(),
+  answerMarked: z.boolean().default(true)
+});
+
+export const questionExtractionStreamStartedEventSchema = z.object({
+  type: z.literal("started"),
+  questionSetId: z.string().uuid(),
+  source: z.enum(["images", "pdf"]),
+  totalItems: z.number().int().min(1),
+  completedItems: z.number().int().min(0),
+  insertedQuestionCount: z.number().int().min(0),
+  message: z.string().min(1)
+});
+
+export const questionExtractionStreamProgressEventSchema = z.object({
+  type: z.literal("progress"),
+  questionSetId: z.string().uuid(),
+  source: z.enum(["images", "pdf"]),
+  totalItems: z.number().int().min(1),
+  completedItems: z.number().int().min(1),
+  itemIndex: z.number().int().min(0),
+  insertedQuestionCount: z.number().int().min(0),
+  questions: z.array(persistedReviewedQuestionSchema),
+  message: z.string().min(1)
+});
+
+export const questionExtractionStreamCompletedEventSchema = z.object({
+  type: z.literal("completed"),
+  questionSetId: z.string().uuid(),
+  source: z.enum(["images", "pdf"]),
+  totalItems: z.number().int().min(1),
+  completedItems: z.number().int().min(1),
+  insertedQuestionCount: z.number().int().min(0),
+  message: z.string().min(1)
+});
+
+export const questionExtractionStreamErrorEventSchema = z.object({
+  type: z.literal("error"),
+  questionSetId: z.string().uuid(),
+  source: z.enum(["images", "pdf"]),
+  totalItems: z.number().int().min(0),
+  completedItems: z.number().int().min(0),
+  insertedQuestionCount: z.number().int().min(0),
+  message: z.string().min(1)
+});
+
+export const questionExtractionStreamEventSchema = z.discriminatedUnion("type", [
+  questionExtractionStreamStartedEventSchema,
+  questionExtractionStreamProgressEventSchema,
+  questionExtractionStreamCompletedEventSchema,
+  questionExtractionStreamErrorEventSchema
+]);
+
 export type SignupInput = z.infer<typeof signupInputSchema>;
 export type SignupFormInput = z.infer<typeof signupFormSchema>;
 export type LoginInput = z.infer<typeof loginInputSchema>;
 export type ReviewedQuestion = z.infer<typeof reviewedQuestionSchema>;
 export type ReportQuestionInput = z.infer<typeof reportQuestionInputSchema>;
+export type UploadQuestionImagesInput = z.infer<typeof uploadQuestionImagesInputSchema>;
+export type UploadQuestionPdfInput = z.infer<typeof uploadQuestionPdfInputSchema>;
+export type QuestionExtractionStreamInput = z.infer<typeof questionExtractionStreamInputSchema>;
+export type QuestionExtractionStreamEvent = z.infer<typeof questionExtractionStreamEventSchema>;

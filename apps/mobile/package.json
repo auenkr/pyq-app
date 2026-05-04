@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@better-auth/expo": "^1.6.9",
+    "@expo/vector-icons": "^15.1.1",
     "@pyq/api-client": "workspace:*",
     "@pyq/shared": "workspace:*",
     "@tanstack/react-query": "^5.90.7",
@@ -21,11 +22,15 @@
     "better-auth": "^1.6.9",
     "expo": "^54.0.23",
     "expo-constants": "^55.0.15",
+    "expo-document-picker": "^55.0.13",
+    "expo-file-system": "^55.0.17",
     "expo-image-picker": "~17.0.8",
     "expo-linking": "^55.0.14",
     "expo-network": "^55.0.13",
+    "expo-print": "~15.0.8",
     "expo-router": "~6.0.14",
     "expo-secure-store": "^55.0.13",
+    "expo-sharing": "^55.0.18",
     "expo-status-bar": "~3.0.8",
     "expo-web-browser": "^55.0.14",
     "fuse.js": "^7.3.0",
@@ -33,6 +38,7 @@
     "react-native": "0.81.5",
     "react-native-safe-area-context": "~5.6.0",
     "react-native-screens": "~4.16.0",
+    "react-native-svg": "^15.12.1",
     "zustand": "^5.0.8"
   },
   "devDependencies": {

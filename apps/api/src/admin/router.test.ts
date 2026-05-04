@@ -16,6 +16,8 @@ describe("admin router", () => {
     expect(procedures["saveDraftQuestionSet"]).toBeDefined();
     expect(procedures["publishQuestionSet"]).toBeDefined();
     expect(procedures["movePublishedQuestionSetToDraft"]).toBeDefined();
+    expect(procedures["extractQuestionsFromImages"]).toBeDefined();
+    expect(procedures["extractQuestionsFromPdf"]).toBeDefined();
     expect(procedures["createExam"]).toBeUndefined();
     expect(procedures["createQuestionSet"]).toBeUndefined();
     expect(procedures["updateQuestionSetMetadata"]).toBeUndefined();

@@ -64,4 +64,20 @@ describe("practice logic", () => {
     expect(orderedQuestions).toHaveLength(3);
     expect(orderedQuestions.every((question) => question.optionOrder.length === 4)).toBe(true);
   });
+
+  test("keeps grading tied to original option keys after option shuffling", () => {
+    const questions = [
+      { id: "q1", correctOption: "A" as const }
+    ];
+    const orderedQuestions = applyPracticeQuestionLayout(questions, {
+      questionIds: ["q1"],
+      optionOrderByQuestionId: {
+        q1: ["D", "B", "C", "A"]
+      }
+    });
+
+    expect(orderedQuestions[0]?.optionOrder).toEqual(["D", "B", "C", "A"]);
+    expect(gradeAnswer(orderedQuestions[0], "A").correct).toBe(true);
+    expect(gradeAnswer(orderedQuestions[0], "D").correct).toBe(false);
+  });
 });

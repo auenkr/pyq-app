@@ -2,7 +2,7 @@ export const supportedModelProviders = ["google", "groq"] as const;
 export type ModelProvider = typeof supportedModelProviders[number];
 
 const DEFAULT_MODEL_PROVIDER: ModelProvider = "groq";
-const DEFAULT_GOOGLE_MODEL = "gemini-flash-lite-latest";
+const DEFAULT_GOOGLE_MODEL = "gemini-2.5-flash-lite";
 const DEFAULT_GROQ_MODEL = "meta-llama/llama-4-scout-17b-16e-instruct";
 
 export function resolveModelProvider(provider = process.env.MODEL_PROVIDER): ModelProvider {
@@ -19,14 +19,25 @@ export function defaultModelNameForProvider(provider: ModelProvider) {
   return provider === "groq" ? DEFAULT_GROQ_MODEL : DEFAULT_GOOGLE_MODEL;
 }
 
+function normalizeOptionalEnv(value?: string) {
+  const trimmed = value?.trim();
+
+  if (!trimmed || trimmed === "undefined" || trimmed === "null") {
+    return "";
+  }
+
+  return trimmed;
+}
+
 export function resolveQuestionExtractionModel(
   provider = resolveModelProvider(),
   model = process.env.QUESTION_EXTRACTION_MODEL
 ) {
-  const trimmedModel = model?.trim();
+  const trimmedModel = normalizeOptionalEnv(model);
 
   if (!trimmedModel) {
-    return defaultModelNameForProvider(provider);
+    const legacyModelName = normalizeOptionalEnv(process.env.MODEL_NAME);
+    return legacyModelName || defaultModelNameForProvider(provider);
   }
 
   return trimmedModel;
@@ -38,6 +49,7 @@ export function resolveApiKeySource(provider: ModelProvider) {
   }
 
   if (process.env.GOOGLE_API_KEY) return "GOOGLE_API_KEY";
+  if (process.env.GEMINI_API_KEY) return "GEMINI_API_KEY";
   return "missing";
 }
 
@@ -69,7 +81,7 @@ export const config = {
   brevoFromEmail: process.env.BREVO_FROM_EMAIL ?? "no-reply@example.com",
   brevoFromName: process.env.BREVO_FROM_NAME ?? "PYQ App",
   questionExtractionProvider,
-  googleApiKey: process.env.GOOGLE_API_KEY ?? "",
+  googleApiKey: process.env.GOOGLE_API_KEY ?? process.env.GEMINI_API_KEY ?? "",
   groqApiKey: process.env.GROQ_API_KEY ?? "",
   questionExtractionApiKeySource: resolveApiKeySource(questionExtractionProvider),
   questionExtractionModel: resolveQuestionExtractionModel(questionExtractionProvider),

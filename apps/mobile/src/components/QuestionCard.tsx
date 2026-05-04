@@ -26,6 +26,7 @@ export function QuestionCard({ question, optionOrder = ["A", "B", "C", "D"], sel
     D: question.optionD
   } as const;
   const options = optionOrder.map((key) => [key, optionLabels[key]]) as ReadonlyArray<readonly ["A" | "B" | "C" | "D", string]>;
+  const correctAnswerText = correctOption ? optionLabels[correctOption] : undefined;
 
   return (
     <View style={styles.card}>
@@ -47,12 +48,12 @@ export function QuestionCard({ question, optionOrder = ["A", "B", "C", "D"], sel
               isWrong && { borderColor: colors.danger }
             ]}
           >
-            <Text style={[styles.optionText, { color: colors.text }]}>{key}. {label}</Text>
+            <Text style={[styles.optionText, { color: colors.text }]}>{label}</Text>
           </Pressable>
         );
       })}
       {selected && correctOption && selected !== correctOption ? (
-        <Text style={[styles.feedback, { color: colors.danger }]}>Correct answer: {correctOption}</Text>
+        <Text style={[styles.feedback, { color: colors.danger }]}>Correct answer: {correctAnswerText}</Text>
       ) : null}
       {selected && correctOption && selected === correctOption ? (
         <Text style={[styles.feedback, { color: colors.success }]}>Correct</Text>

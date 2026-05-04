@@ -5,7 +5,13 @@ import { authClient } from "./auth";
 import { trpcApiUrl } from "./api-config";
 
 export function ApiProvider({ children }: PropsWithChildren) {
-  const [queryClient] = useState(() => new QueryClient());
+  const [queryClient] = useState(() => new QueryClient({
+    defaultOptions: {
+      queries: {
+        retry: false
+      }
+    }
+  }));
   const trpcClient = useMemo(() => createTrpcClient(trpcApiUrl, () => {
     const cookie = authClient.getCookie();
     return cookie ? { cookie } : {};
